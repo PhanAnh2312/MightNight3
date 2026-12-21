@@ -1,0 +1,3756 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Đứt Gãy Nửa Đêm</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;}
+  html,body{
+    margin:0;padding:0;width:100%;height:100%;overflow:hidden;
+    background:#05060b;color:#eef2ff;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    touch-action:none;
+  }
+  #app{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:#05060b;overflow:hidden;
+  }
+  #stage{
+    position:relative;width:100vw;height:100vh;
+    max-width:177.778vh;max-height:56.25vw;
+    background:#090b14;overflow:hidden;
+    box-shadow:0 0 40px rgba(0,0,0,0.85);
+  }
+  #game-canvas{
+    position:absolute;inset:0;width:100%;height:100%;display:block;
+    image-rendering:pixelated;image-rendering:crisp-edges;
+    cursor:crosshair;
+  }
+  /* Error Banner */
+  #err-banner{
+    position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:9999;
+    background:#7f1d1d;border:1px solid #f87171;color:#fff;
+    padding:6px 12px;border-radius:8px;font-size:12px;max-width:92vw;
+    display:none;align-items:center;gap:8px;box-shadow:0 4px 16px rgba(0,0,0,0.6);
+  }
+  #err-banner button{background:#b91c1c;color:#fff;border:0;border-radius:4px;padding:2px 7px;cursor:pointer;font-weight:700;}
+
+  /* HUD Top */
+  #hud-top{
+    position:absolute;top:0;left:0;right:0;z-index:20;
+    display:flex;justify-content:space-between;align-items:flex-start;
+    padding:8px 10px;pointer-events:none;gap:6px;
+  }
+  .hud-left{display:flex;flex-wrap:wrap;gap:5px;align-items:center;max-width:68%;pointer-events:auto;}
+  .chip{
+    background:rgba(10,13,24,0.82);border:1px solid rgba(148,163,184,0.28);
+    border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;
+    letter-spacing:0.2px;display:inline-flex;align-items:center;gap:4px;
+    color:#e2e8f0;white-space:nowrap;backdrop-filter:blur(4px);
+  }
+  button.chip{cursor:pointer;transition:background .15s;}
+  button.chip:active{background:rgba(51,65,85,0.9);}
+  .chip-floor{background:rgba(30,41,59,0.9);border-color:#64748b;color:#f8fafc;font-size:12px;}
+  .chip-lives{color:#fb7185;letter-spacing:1px;font-size:13px;}
+  .chip-warn{border-color:#ef4444;color:#fecaca;background:rgba(127,29,29,0.82);}
+  .chip-ok{border-color:#22c55e;color:#bbf7d0;}
+  .chip-gold{border-color:#f59e0b;color:#fde68a;}
+
+  /* Minimap */
+  #minimap-wrap{
+    position:relative;pointer-events:auto;
+    background:rgba(9,12,22,0.84);border:1px solid rgba(148,163,184,0.35);
+    border-radius:9px;padding:4px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  }
+  #minimap{display:block;width:116px;height:74px;border-radius:4px;background:#070a12;image-rendering:pixelated;}
+  .mm-bar{display:flex;width:100%;justify-content:space-between;align-items:center;gap:3px;font-size:9px;color:#94a3b8;font-weight:700;}
+  .mm-btn{
+    width:20px;height:18px;border:1px solid rgba(148,163,184,0.4);border-radius:4px;
+    background:rgba(30,41,59,0.9);color:#f1f5f9;font-size:12px;font-weight:800;
+    line-height:1;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  }
+  .mm-btn:active{background:#475569;}
+
+  /* Toast */
+  #toast{
+    position:absolute;top:52px;left:50%;transform:translateX(-50%);z-index:25;
+    background:rgba(15,23,42,0.92);border:1px solid rgba(251,191,36,0.55);
+    color:#fef3c7;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;
+    pointer-events:none;opacity:0;transition:opacity .22s ease;white-space:nowrap;max-width:90%;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  #toast.show{opacity:1;}
+
+  /* Context Prompt */
+  #prompt{
+    position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:22;
+    background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.6);
+    color:#e0f2fe;padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;
+    pointer-events:none;display:none;white-space:nowrap;
+  }
+
+  /* Touch Controls */
+  #joy-zone{
+    position:absolute;left:16px;bottom:16px;width:118px;height:118px;z-index:24;
+    border-radius:50%;background:rgba(15,23,42,0.42);
+    border:2px solid rgba(203,213,225,0.34);
+    touch-action:none;display:flex;align-items:center;justify-content:center;
+  }
+  #joy-ring{
+    width:72px;height:72px;border-radius:50%;border:1px dashed rgba(203,213,225,0.25);
+    pointer-events:none;
+  }
+  #joy-knob{
+    position:absolute;width:48px;height:48px;border-radius:50%;
+    left:50%;top:50%;margin-left:-24px;margin-top:-24px;
+    background:radial-gradient(circle at 35% 35%,#e2e8f0,#64748b 68%,#334155);
+    border:2px solid rgba(255,255,255,0.6);
+    box-shadow:0 4px 12px rgba(0,0,0,0.55);
+    pointer-events:none;will-change:transform;
+  }
+
+  #actions{
+    position:absolute;right:14px;bottom:14px;z-index:24;
+    display:grid;grid-template-columns:repeat(3,auto);gap:6px;align-items:end;justify-items:end;
+  }
+  .act-btn{
+    min-width:56px;height:46px;padding:0 9px;border-radius:12px;
+    border:1.5px solid rgba(203,213,225,0.38);
+    background:rgba(15,23,42,0.74);color:#f1f5f9;
+    font-size:10px;font-weight:800;letter-spacing:0.2px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    cursor:pointer;touch-action:none;
+  }
+  .act-btn .ic{font-size:14px;line-height:1;}
+  .act-btn:active,.act-btn.pressed{background:rgba(56,189,248,0.45);border-color:#7dd3fc;transform:scale(0.96);}
+  .act-btn.active{background:rgba(245,158,11,0.36);border-color:#fbbf24;color:#fef3c7;}
+  .act-btn.uv-on{background:rgba(139,92,246,0.42);border-color:#c4b5fd;color:#ede9fe;}
+  .act-btn.disabled{opacity:0.38;}
+  .act-use{
+    grid-column:3;min-width:68px;height:56px;border-radius:16px;
+    background:rgba(14,116,144,0.82);border-color:#38bdf8;font-size:11px;
+  }
+  .act-stance{
+    grid-column:2;min-width:62px;height:50px;border-radius:14px;
+    background:rgba(30,41,59,0.82);border-color:#94a3b8;
+  }
+  .act-stance.s-sneak{background:rgba(15,118,110,0.72);border-color:#5eead4;}
+  .act-stance.s-run{background:rgba(185,28,28,0.74);border-color:#fca5a5;}
+
+  /* Stamina / Breath Mini Bar */
+  #bars{
+    position:absolute;left:16px;bottom:140px;z-index:21;display:flex;flex-direction:column;gap:4px;
+    width:118px;pointer-events:none;
+  }
+  .bar-bg{height:6px;width:100%;background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.35);border-radius:99px;overflow:hidden;}
+  .bar-fill{height:100%;width:100%;transition:width .08s linear;}
+  #stam-fill{background:#38bdf8;}
+  #breath-wrap{display:none;}
+  #breath-fill{background:#a7f3d0;}
+
+  /* Inventory quick strip */
+  #inv-strip{
+    position:absolute;top:40px;left:10px;z-index:20;display:flex;gap:4px;pointer-events:none;flex-wrap:wrap;max-width:56%;
+  }
+  .inv-pill{
+    font-size:9px;font-weight:700;padding:2px 6px;border-radius:5px;
+    background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.28);color:#cbd5e1;
+  }
+  .inv-pill.have{border-color:#34d399;color:#d1fae5;background:rgba(6,78,59,0.78);}
+
+  /* Overlays */
+  .overlay{
+    position:absolute;inset:0;z-index:40;display:none;
+    align-items:center;justify-content:center;padding:14px;
+    background:rgba(5,7,14,0.68);backdrop-filter:blur(2px);
+  }
+  .overlay.show{display:flex;}
+  #start-overlay{background:linear-gradient(180deg,rgba(4,6,12,0.45),rgba(4,6,12,0.82));}
+  .panel{
+    background:rgba(12,16,28,0.95);border:1.5px solid rgba(148,163,184,0.38);
+    border-radius:14px;padding:18px 22px;max-width:460px;width:92%;
+    box-shadow:0 18px 48px rgba(0,0,0,0.75);text-align:center;color:#f1f5f9;
+    max-height:92%;overflow-y:auto;
+  }
+  .game-title{
+    margin:0 0 4px;font-size:clamp(22px,4.5vw,34px);font-weight:900;letter-spacing:1.4px;
+    color:#f8fafc;text-transform:uppercase;text-shadow:0 3px 0 #7f1d1d,0 0 18px rgba(239,68,68,0.45);
+  }
+  .game-sub{font-size:11px;color:#cbd5e1;letter-spacing:2px;margin:0 0 12px;text-transform:uppercase;}
+  .panel p{font-size:12px;line-height:1.48;color:#cbd5e1;margin:6px 0;}
+  .hint-grid{
+    display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:left;
+    margin:10px 0 14px;font-size:10.5px;color:#e2e8f0;
+  }
+  .hint-box{background:rgba(30,41,59,0.68);border:1px solid rgba(100,116,139,0.35);border-radius:7px;padding:6px 8px;}
+  .btn-primary{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    background:#b91c1c;border:2px solid #fca5a5;color:#fff;
+    padding:10px 26px;border-radius:10px;font-size:14px;font-weight:900;letter-spacing:0.8px;
+    cursor:pointer;box-shadow:0 6px 18px rgba(185,28,28,0.45);
+  }
+  .btn-primary:active{transform:scale(0.97);background:#991b1b;}
+  .btn-sec{
+    background:rgba(30,41,59,0.9);border:1px solid #64748b;color:#e2e8f0;
+    padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;margin:4px;
+  }
+  .btn-sec:active{background:#334155;}
+  .btn-floor{
+    width:100%;margin:4px 0;padding:9px 12px;border-radius:9px;
+    border:1px solid rgba(148,163,184,0.38);background:rgba(30,41,59,0.88);
+    color:#f8fafc;font-size:12px;font-weight:700;cursor:pointer;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .btn-floor.cur{border-color:#38bdf8;background:rgba(14,116,144,0.55);}
+  .btn-floor:active{background:#475569;}
+
+  /* Dialogue Box */
+  #dialogue-box{
+    position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:35;
+    width:min(88%,520px);background:rgba(10,14,26,0.95);
+    border:1.5px solid rgba(251,191,36,0.65);border-radius:12px;padding:10px 14px;
+    display:none;flex-direction:column;gap:6px;box-shadow:0 12px 30px rgba(0,0,0,0.8);
+  }
+  #dialogue-box.show{display:flex;}
+  #dlg-speaker{font-size:12px;font-weight:900;color:#fde68a;display:flex;justify-content:space-between;}
+  #dlg-text{font-size:12px;line-height:1.48;color:#f1f5f9;}
+  #dlg-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;}
+
+  /* Rotate hint for portrait phone */
+  #portrait-hint{
+    display:none;position:fixed;inset:0;z-index:9000;
+    background:#05070e;color:#f8fafc;align-items:center;justify-content:center;
+    flex-direction:column;text-align:center;padding:24px;gap:10px;
+  }
+  @media (orientation:portrait) and (max-width:600px){
+    #portrait-hint{display:flex;}
+  }
+  @media (max-width:740px){
+    #minimap{width:92px;height:58px;}
+    .chip{padding:3px 6px;font-size:9.5px;}
+    #joy-zone{width:102px;height:102px;left:12px;bottom:12px;}
+    #joy-knob{width:42px;height:42px;margin-left:-21px;margin-top:-21px;}
+    #bars{left:12px;bottom:120px;width:102px;}
+    .act-btn{min-width:46px;height:40px;font-size:9px;padding:0 6px;}
+    .act-use{min-width:56px;height:48px;}
+    .act-stance{min-width:52px;height:44px;}
+    #actions{right:10px;bottom:10px;gap:4px;}
+    #inv-strip{top:34px;}
+  }
+  @media (pointer:fine) and (min-width:960px){
+    #joy-zone{opacity:0.55;}
+    #actions{opacity:0.78;}
+  }
+  .quest-list{text-align:left;font-size:11.5px;line-height:1.55;margin:8px 0;padding-left:18px;color:#e2e8f0;}
+  .quest-list li.done{color:#86efac;text-decoration:line-through;}
+  .stat-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(148,163,184,0.18);font-size:12px;}
+</style>
+</head>
+<body>
+<div id="err-banner"><span id="err-text"></span><button id="err-close" type="button">×</button></div>
+<div id="portrait-hint">
+  <div style="font-size:38px;">📱↻</div>
+  <div style="font-size:16px;font-weight:800;">Xoay ngang màn hình (16:9)</div>
+  <div style="font-size:12px;color:#94a3b8;">Trò chơi Đứt Gãy Nửa Đêm được tối ưu cho chế độ nằm ngang.</div>
+  <button id="dismiss-portrait" class="btn-sec" type="button">Vẫn chơi</button>
+</div>
+
+<div id="app">
+  <div id="stage">
+    <canvas id="game-canvas" width="640" height="360"></canvas>
+
+    <!-- HUD Top -->
+    <div id="hud-top">
+      <div class="hud-left">
+        <span id="hud-floor" class="chip chip-floor">T1 • Y Tế</span>
+        <span id="hud-lives" class="chip chip-lives" title="Mạng sống">♥♥♥</span>
+        <span id="hud-rescued" class="chip">👥 0/20</span>
+        <span id="hud-samples" class="chip chip-gold">🪨 0/3</span>
+        <span id="hud-power" class="chip chip-ok">⚡ BẬT</span>
+        <button id="btn-shake" class="chip" type="button">RUNG: TẮT</button>
+        <button id="btn-audio" class="chip" type="button">🔇 BẤM MỞ ÂM</button>
+        <button id="btn-quest" class="chip" type="button">📜 NV (Q)</button>
+      </div>
+      <div id="minimap-wrap">
+        <canvas id="minimap" width="140" height="90"></canvas>
+        <div class="mm-bar">
+          <button id="btn-zout" class="mm-btn" type="button" title="Thu nhỏ">−</button>
+          <span id="lbl-zoom">1.0×</span>
+          <button id="btn-zin" class="mm-btn" type="button" title="Phóng to">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="inv-strip"></div>
+    <div id="toast"></div>
+    <div id="prompt"></div>
+
+    <!-- Bars -->
+    <div id="bars">
+      <div class="bar-bg"><div id="stam-fill" class="bar-fill"></div></div>
+      <div id="breath-wrap" class="bar-bg"><div id="breath-fill" class="bar-fill"></div></div>
+    </div>
+
+    <!-- Joystick -->
+    <div id="joy-zone"><div id="joy-ring"></div><div id="joy-knob"></div></div>
+
+    <!-- Action Buttons -->
+    <div id="actions">
+      <button id="btn-light" class="act-btn disabled" type="button"><span class="ic">🔦</span><span>ĐÈN (F)</span></button>
+      <button id="btn-uv" class="act-btn disabled" type="button"><span class="ic">🟣</span><span id="uv-lbl">UV (U)</span></button>
+      <button id="btn-wedge" class="act-btn disabled" type="button"><span class="ic">🪵</span><span id="wedge-lbl">NÊM (B)</span></button>
+      <button id="btn-breath" class="act-btn disabled" type="button"><span class="ic">🫁</span><span>NÍN</span></button>
+      <button id="btn-shoot" class="act-btn" type="button"><span class="ic">🏹</span><span>BẮN (G)</span></button>
+      <button id="btn-stance" class="act-btn act-stance" type="button"><span id="st-ic" class="ic">🚶</span><span id="st-lbl">ĐI</span></button>
+      <button id="btn-use" class="act-btn act-use" type="button"><span class="ic">✋</span><span id="use-lbl">DÙNG (E)</span></button>
+    </div>
+
+    <!-- Dialogue -->
+    <div id="dialogue-box">
+      <div id="dlg-speaker"><span id="dlg-name"></span><span id="dlg-tag" style="font-size:10px;color:#94a3b8;"></span></div>
+      <div id="dlg-text"></div>
+      <div id="dlg-actions"></div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="start-overlay" class="overlay show">
+      <div class="panel">
+        <h1 class="game-title">ĐỨT GÃY NỬA ĐÊM</h1>
+        <div class="game-sub">Midnight Fault • 5 Tầng Sinh Tồn</div>
+        <p>00:13 tại khu trường nội trú 5 tầng. Đèn nhấp nháy, cầu thang bị bịt kín gỗ, hai bóng quái vật đang lùng sục hành lang. Hãy nói chuyện với <b>Y tá Minh</b> tại <b>Phòng Y Tế (T1)</b> để nhận <b>Đèn Pin</b> và cứu các sinh viên.</p>
+        <div class="hint-grid">
+          <div class="hint-box">🕹️ <b>Kéo tròn / WASD:</b> Di chuyển mượt<br>🚶 <b>Nút tư thế (C/Shift):</b> ĐI → LÉN → CHẠY</div>
+          <div class="hint-box">✋ <b>DÙNG (E):</b> Cửa, tủ, thang, NPC<br>🔦 <b>ĐÈN (F) / UV (U):</b> Soi tối & làm choáng</div>
+          <div class="hint-box">❤️ <b>3 Mạng:</b> Bị bắt hồi sinh tại Y Tế<br>🌑 <b>B1 & T4 rất tối</b> — cần Đèn Pin!</div>
+          <div class="hint-box">👹 <b>Người Đầu Chó & Quỷ Mặt Đỏ</b><br>🤫 Trốn tủ đồ & giữ nín thở khi chúng đi qua</div>
+        </div>
+        <button id="btn-start" class="btn-primary" type="button">BẮT ĐẦU</button>
+      </div>
+    </div>
+
+    <!-- Elevator Modal -->
+    <div id="elevator-modal" class="overlay">
+      <div class="panel" style="max-width:340px;">
+        <h2 style="margin:0 0 6px;font-size:16px;">🛗 THANG MÁY</h2>
+        <p id="elev-status" style="font-size:11px;margin-bottom:8px;">Chọn tầng muốn di chuyển:</p>
+        <div id="elev-btns"></div>
+        <button id="elev-close" class="btn-sec" type="button" style="margin-top:8px;">Đóng (Esc)</button>
+      </div>
+    </div>
+
+    <!-- Quest Log Modal -->
+    <div id="quest-modal" class="overlay">
+      <div class="panel" style="max-width:410px;">
+        <h2 style="margin:0 0 6px;font-size:16px;">📜 SỔ NHIỆM VỤ &amp; VẬT PHẨM</h2>
+        <ul id="quest-list" class="quest-list"></ul>
+        <p id="quest-items" style="font-size:11px;color:#fde68a;"></p>
+        <button id="quest-close" class="btn-sec" type="button">Đóng</button>
+      </div>
+    </div>
+
+    <!-- Recover Overlay (Lives 1-2) -->
+    <div id="recover-overlay" class="overlay">
+      <div class="panel" style="max-width:390px;">
+        <h2 style="margin:0 0 6px;font-size:18px;color:#fca5a5;">Bạn đã tỉnh dậy tại Phòng Y Tế...</h2>
+        <p id="rec-killer" style="font-size:12px;color:#f87171;font-weight:800;"></p>
+        <p id="rec-lives" style="font-size:20px;letter-spacing:3px;color:#fb7185;margin:6px 0;"></p>
+        <p style="font-style:italic;color:#e2e8f0;background:rgba(30,41,59,0.75);padding:8px 10px;border-radius:8px;border-left:3px solid #fde68a;">
+          <b>Y tá Minh:</b> "May quá! Tôi đã kéo được cậu về trước khi nó ra tay. Hít thở sâu đi, tiến độ và vật phẩm vẫn còn nguyên — cẩn thận hơn nhé!"
+        </p>
+        <button id="btn-continue" class="btn-primary" type="button" style="margin-top:8px;">TIẾP TỤC</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="overlay">
+      <div class="panel" style="max-width:380px;">
+        <h2 style="margin:0 0 4px;font-size:24px;color:#ef4444;">HẾT MẠNG</h2>
+        <p id="go-killer" style="font-size:12px;color:#fca5a5;"></p>
+        <div id="go-stats" style="margin:10px 0;"></div>
+        <button id="btn-retry-go" class="btn-primary" type="button">CHƠI LẠI</button>
+      </div>
+    </div>
+
+    <!-- Ending Overlay -->
+    <div id="ending-overlay" class="overlay">
+      <div class="panel" style="max-width:420px;">
+        <h2 id="end-title" style="margin:0 0 6px;font-size:22px;color:#fde68a;"></h2>
+        <p id="end-desc" style="font-size:12.5px;"></p>
+        <div id="end-stats" style="margin:10px 0;"></div>
+        <button id="btn-retry-end" class="btn-primary" type="button">CHƠI LẠI</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(function(){
+"use strict";
+
+/* ---------- GLOBAL ERROR BANNER ---------- */
+var errBanner = document.getElementById("err-banner");
+var errText = document.getElementById("err-text");
+function showErr(msg){
+  try{
+    errText.textContent = "Lỗi: " + String(msg || "Không rõ");
+    errBanner.style.display = "flex";
+  }catch(_){}
+}
+document.getElementById("err-close").onclick = function(){ errBanner.style.display = "none"; };
+window.addEventListener("error", function(e){ showErr(e.message || e.error); });
+window.addEventListener("unhandledrejection", function(e){ showErr((e.reason && e.reason.message) || e.reason); });
+
+/* ---------- SAFE STORAGE ---------- */
+function saveBest(key, val){ try{ localStorage.setItem(key, String(val)); }catch(_){} }
+function loadBest(key){ try{ return parseInt(localStorage.getItem(key) || "0", 10) || 0; }catch(_){ return 0; } }
+
+/* ---------- CANVAS HELPERS ---------- */
+function rRect(ctx, x, y, w, h, r){
+  r = Math.min(r, w*0.5, h*0.5);
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r);
+  ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+}
+
+/* ---------- CONSTANTS ---------- */
+var VW = 640, VH = 360;
+var TS = 32;
+var MW = 28, MH = 18;
+var FW = MW * TS, FH = MH * TS;
+var NF = 5; // 0:B1, 1:F1, 2:F2, 3:F3, 4:F4
+var FLOOR_NAMES = ["B1 • Tầng Hầm", "T1 • Y Tế", "T2 • Lớp Học", "T3 • Thí Nghiệm", "T4 • Sân Thượng"];
+var FLOOR_SHORT = ["B1", "T1", "T2", "T3", "T4"];
+var FLOOR_DARK = [0.78, 0.24, 0.30, 0.34, 0.74]; // Darker B1 & F4!
+
+var STAIR_L = { tx: 2, ty: 9 };
+var STAIR_R = { tx: 25, ty: 9 };
+var ELEV_TILES = [{tx:13,ty:2},{tx:14,ty:2}];
+var ELEV_LOBBY = { x: 13.5 * TS, y: 4.0 * TS };
+
+var T_FLOOR = 0, T_WALL = 1, T_MED = 2, T_HALL = 3, T_STAIR = 4, T_ELEV = 5, T_RAIL = 6, T_VOID = 7, T_EXIT = 8;
+
+/* ---------- CANVAS SETUP ---------- */
+var mainCanvas = document.getElementById("game-canvas");
+var ctx = mainCanvas.getContext("2d", { alpha: false });
+ctx.imageSmoothingEnabled = false;
+
+var lightCanvas = document.createElement("canvas");
+lightCanvas.width = VW >> 1; // 320
+lightCanvas.height = VH >> 1; // 180
+var lctx = lightCanvas.getContext("2d");
+
+var mmCanvas = document.getElementById("minimap");
+var mmCtx = mmCanvas.getContext("2d");
+mmCtx.imageSmoothingEnabled = false;
+
+/* ---------- WEB AUDIO ENGINE ---------- */
+var AudioEng = {
+  ctx: null, master: null, comp: null,
+  pinkBuf: null, whiteBuf: null,
+  muted: false, unlocked: false,
+  cricketTimer: 0, droneOsc: null, droneGain: null,
+  heartTimer: 0, stepTimer: 0,
+
+  init: function(){
+    if(this.ctx) return true;
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return false;
+      this.ctx = new AC();
+      this.comp = this.ctx.createDynamicsCompressor();
+      this.comp.threshold.value = -16;
+      this.comp.ratio.value = 6;
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.72;
+      this.comp.connect(this.master);
+      this.master.connect(this.ctx.destination);
+
+      // Noise buffers
+      var sr = this.ctx.sampleRate;
+      this.whiteBuf = this.ctx.createBuffer(1, sr, sr);
+      var wd = this.whiteBuf.getChannelData(0);
+      for(var i=0;i<sr;i++) wd[i] = Math.random()*2 - 1;
+
+      this.pinkBuf = this.ctx.createBuffer(1, sr, sr);
+      var pd = this.pinkBuf.getChannelData(0);
+      var b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+      for(var j=0;j<sr;j++){
+        var w = Math.random()*2 - 1;
+        b0 = 0.99886*b0 + w*0.0555179;
+        b1 = 0.99332*b1 + w*0.0750759;
+        b2 = 0.96900*b2 + w*0.1538520;
+        b3 = 0.86650*b3 + w*0.3104856;
+        b4 = 0.55000*b4 + w*0.5329522;
+        b5 = -0.7616*b5 - w*0.0168980;
+        pd[j] = (b0+b1+b2+b3+b4+b5+b6+w*0.5362)*0.08;
+        b6 = w*0.115926;
+      }
+
+      // Subtle eerie drone
+      this.droneOsc = this.ctx.createOscillator();
+      this.droneOsc.type = "triangle";
+      this.droneOsc.frequency.value = 54;
+      this.droneGain = this.ctx.createGain();
+      this.droneGain.gain.value = 0.025;
+      var lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = 140;
+      this.droneOsc.connect(lp); lp.connect(this.droneGain); this.droneGain.connect(this.comp);
+      this.droneOsc.start();
+      return true;
+    }catch(_){ return false; }
+  },
+  unlock: function(){
+    try{
+      if(!this.init()) return;
+      if(this.ctx.state === "suspended"){ this.ctx.resume().catch(function(){}); }
+      // iOS 1-sample silent wake buffer
+      var sb = this.ctx.createBuffer(1, 1, 22050);
+      var src = this.ctx.createBufferSource();
+      src.buffer = sb; src.connect(this.ctx.destination); src.start(0);
+      this.unlocked = true;
+      updateAudioBtn();
+    }catch(_){}
+  },
+  toggleMute: function(){
+    this.unlock();
+    this.muted = !this.muted;
+    if(this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.03);
+    updateAudioBtn();
+  },
+  tone: function(freq, dur, type, vol, endFreq){
+    if(this.muted || !this.ctx || this.ctx.state !== "running") return;
+    try{
+      var t = this.ctx.currentTime;
+      var o = this.ctx.createOscillator();
+      var g = this.ctx.createGain();
+      o.type = type || "sine";
+      o.frequency.setValueAtTime(freq, t);
+      if(endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol || 0.12, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(this.comp);
+      o.start(t); o.stop(t + dur + 0.02);
+    }catch(_){}
+  },
+  noise: function(dur, freq, q, vol, pink){
+    if(this.muted || !this.ctx || this.ctx.state !== "running") return;
+    try{
+      var t = this.ctx.currentTime;
+      var src = this.ctx.createBufferSource();
+      src.buffer = pink ? this.pinkBuf : this.whiteBuf;
+      var f = this.ctx.createBiquadFilter();
+      f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q || 1.2;
+      var g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol || 0.12, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f); f.connect(g); g.connect(this.comp);
+      src.start(t, Math.random()*0.4, dur + 0.02);
+    }catch(_){}
+  },
+  step: function(mode){
+    if(mode === "sneak") this.noise(0.06, 260, 1.5, 0.05, true);
+    else if(mode === "run"){ this.tone(92, 0.09, "sine", 0.20, 42); this.noise(0.08, 420, 1.0, 0.11, true); }
+    else { this.tone(110, 0.06, "triangle", 0.09, 55); this.noise(0.05, 340, 1.2, 0.06, true); }
+  },
+  click: function(){ this.tone(980, 0.04, "square", 0.07, 460); },
+  door: function(open){ this.noise(0.22, open ? 520 : 280, 2.2, 0.14, true); this.tone(open ? 180 : 120, 0.18, "sawtooth", 0.04, open ? 110 : 58); },
+  chop: function(){ this.tone(160, 0.14, "sawtooth", 0.18, 48); this.noise(0.16, 620, 1.4, 0.20, false); },
+  pickup: function(){ this.tone(587, 0.09, "triangle", 0.12, 880); setTimeout(function(){ AudioEng.tone(880, 0.16, "sine", 0.10, 1175); }, 70); },
+  safe: function(){ this.tone(523, 0.12, "sine", 0.10, 659); setTimeout(function(){ AudioEng.tone(784, 0.22, "sine", 0.10, 1046); }, 100); },
+  uv: function(){ this.tone(660, 0.25, "sawtooth", 0.12, 160); this.noise(0.20, 2200, 3.0, 0.10, false); },
+  elevDing: function(){ this.tone(1046, 0.35, "sine", 0.14, 1040); },
+  heartbeat: function(intensity){
+    this.tone(62, 0.12, "sine", 0.10 + intensity*0.26, 36);
+    var self = this;
+    setTimeout(function(){ self.tone(52, 0.10, "sine", 0.07 + intensity*0.18, 30); }, 130);
+  },
+  jumpscare: function(isDemon){
+    this.tone(isDemon ? 115 : 195, 0.95, "sawtooth", 0.34, isDemon ? 48 : 88);
+    this.tone(isDemon ? 640 : 880, 0.72, "square", 0.20, 190);
+    this.noise(0.85, isDemon ? 1400 : 2100, 0.9, 0.28, false);
+  },
+  rummage: function(){ this.noise(0.18, 900, 1.1, 0.11, true); },
+  updateAmbient: function(dt, floor, threat){
+    if(this.muted || !this.ctx || this.ctx.state !== "running") return;
+    if(this.droneGain){
+      var base = (floor === 0 || floor === 4) ? 0.048 : 0.022;
+      this.droneGain.gain.setTargetAtTime(base + threat*0.055, this.ctx.currentTime, 0.2);
+    }
+    this.cricketTimer -= dt;
+    if(this.cricketTimer <= 0 && (floor === 4 || Math.random() < 0.35)){
+      this.cricketTimer = 2.4 + Math.random()*3.2;
+      this.tone(3600 + Math.random()*300, 0.045, "sine", 0.015);
+      var self = this;
+      setTimeout(function(){ self.tone(3680, 0.045, "sine", 0.013); }, 85);
+    }
+    if(threat > 0.18){
+      this.heartTimer -= dt;
+      if(this.heartTimer <= 0){
+        this.heartTimer = Math.max(0.34, 1.05 - threat*0.72);
+        this.heartbeat(threat);
+      }
+    }
+  }
+};
+
+function updateAudioBtn(){
+  var btn = document.getElementById("btn-audio");
+  if(!btn) return;
+  if(!AudioEng.ctx || AudioEng.ctx.state !== "running") btn.textContent = "🔇 BẤM MỞ ÂM";
+  else if(AudioEng.muted) btn.textContent = "🔇 ÂM: TẮT";
+  else btn.textContent = "🔊 ÂM: BẬT";
+}
+
+["pointerdown","touchstart","keydown","click"].forEach(function(ev){
+  document.addEventListener(ev, function(){
+    if(!AudioEng.unlocked || (AudioEng.ctx && AudioEng.ctx.state === "suspended")){
+      AudioEng.unlock();
+    }
+  }, { passive: true });
+});
+document.addEventListener("visibilitychange", function(){
+  if(!document.hidden && AudioEng.ctx && AudioEng.ctx.state === "suspended" && !AudioEng.muted){
+    AudioEng.ctx.resume().catch(function(){});
+  }
+});
+
+/* ---------- ZERO-GC BFS BUFFERS ---------- */
+var BFS_N = MW * MH;
+var bfsQ = new Int16Array(BFS_N);
+var bfsVis = new Uint32Array(BFS_N);
+var bfsPar = new Int16Array(BFS_N);
+var bfsStamp = 1;
+
+/* ---------- WORLD DATA ---------- */
+var floors = [];
+var floorStatic = [];
+var doors = [];
+var doorMap = []; // doorMap[f][ty*MW+tx] = door
+var lockers = []; // {id,f,tx,ty,kind,name,occupantId,item,searched,label}
+var props = [];   // visual furniture
+var items = [];   // world pickup items {id,f,x,y,kind,name,taken}
+var roomLabels = []; // {f,x,y,text}
+var infSlots = []; // 24 spaced waiting slots in Phòng Y Tế (F1)
+
+function makeGrid(val){
+  var g = new Uint8Array(MW * MH);
+  if(val) g.fill(val);
+  return g;
+}
+function gSet(g, x, y, v){ if(x>=0 && y>=0 && x<MW && y<MH) g[y*MW+x] = v; }
+function gGet(g, x, y){ return (x>=0 && y>=0 && x<MW && y<MH) ? g[y*MW+x] : T_WALL; }
+function fillRect(g, x, y, w, h, v){
+  for(var j=y;j<y+h;j++) for(var i=x;i<x+w;i++) gSet(g, i, j, v);
+}
+function boxWalls(g, x, y, w, h, wallVal){
+  var wv = wallVal === undefined ? T_WALL : wallVal;
+  for(var i=x;i<x+w;i++){ gSet(g, i, y, wv); gSet(g, i, y+h-1, wv); }
+  for(var j=y;j<y+h;j++){ gSet(g, x, j, wv); gSet(g, x+w-1, j, wv); }
+}
+
+var nextDoorId = 1, nextLockerId = 1, nextItemId = 1;
+function addDoor(f, tiles, opts){
+  opts = opts || {};
+  var d = {
+    id: nextDoorId++, f: f, tiles: tiles,
+    open: !!opts.open,
+    locked: !!opts.locked,
+    barricaded: !!opts.barricaded,
+    wedged: false, wedgeHp: 0,
+    horiz: tiles.length === 1 ? (opts.horiz !== false) : (tiles[0].ty === tiles[1].ty),
+    isExit: !!opts.isExit,
+    sanctuary: !!opts.sanctuary,
+    name: opts.name || "Cửa"
+  };
+  doors.push(d);
+  for(var i=0;i<tiles.length;i++){
+    var t = tiles[i];
+    gSet(floors[f], t.tx, t.ty, d.isExit ? T_EXIT : T_FLOOR);
+    doorMap[f][t.ty*MW + t.tx] = d;
+  }
+  return d;
+}
+
+function addLocker(f, tx, ty, kind, name){
+  var l = {
+    id: nextLockerId++, f: f, tx: tx, ty: ty,
+    x: tx*TS + TS*0.5, y: ty*TS + TS*0.5,
+    kind: kind || "locker", // locker, desk, cabinet, crate, bed
+    name: name || (kind === "locker" ? "Tủ đồ" : kind === "desk" ? "Bàn" : kind === "crate" ? "Thùng gỗ" : "Tủ hồ sơ"),
+    occupantId: null,
+    item: null,
+    searched: false,
+    hideable: (kind === "locker" || kind === "cabinet")
+  };
+  lockers.push(l);
+  return l;
+}
+
+function addItem(f, tx, ty, kind, name){
+  items.push({ id: nextItemId++, f: f, tx: tx, ty: ty, x: tx*TS+TS*0.5, y: ty*TS+TS*0.5, kind: kind, name: name, taken: false });
+}
+
+function buildWorld(){
+  floors = []; doorMap = []; doors = []; lockers = []; props = []; items = []; roomLabels = []; infSlots = [];
+  nextDoorId = 1; nextLockerId = 1; nextItemId = 1;
+
+  for(var f=0; f<NF; f++){
+    var g = makeGrid(f===4 ? T_FLOOR : T_FLOOR);
+    doorMap.push(new Array(MW*MH).fill(null));
+    floors.push(g);
+
+    // Outer frame
+    boxWalls(g, 0, 0, MW, MH, f===4 ? T_RAIL : T_WALL);
+
+    // Main horizontal corridor (y=8..10) & center vertical lobby (x=12..15)
+    fillRect(g, 1, 8, MW-2, 3, T_HALL);
+    fillRect(g, 12, 3, 4, 14, T_HALL);
+
+    // Top-left room (x=1..11, y=1..7)
+    boxWalls(g, 1, 1, 11, 7);
+    // Top-right room (x=16..26, y=1..7)
+    boxWalls(g, 16, 1, 11, 7);
+    // Bottom-left room (x=1..11, y=11..16)
+    boxWalls(g, 1, 11, 11, 6);
+    // Bottom-right room (x=16..26, y=11..16)
+    boxWalls(g, 16, 11, 11, 6);
+
+    // Elevator shaft & frame
+    boxWalls(g, 12, 1, 4, 3);
+    gSet(g, 13, 2, T_ELEV); gSet(g, 14, 2, T_ELEV);
+    gSet(g, 13, 3, T_HALL); gSet(g, 14, 3, T_HALL);
+
+    // Stairs (left & right in corridor)
+    gSet(g, STAIR_L.tx, STAIR_L.ty, T_STAIR);
+    gSet(g, STAIR_R.tx, STAIR_R.ty, T_STAIR);
+
+    // Unified room doors
+    if(f === 1){
+      // Phòng Y Tế double sanctuary door
+      addDoor(f, [{tx:5,ty:7},{tx:6,ty:7}], { name:"Cửa Phòng Y Tế", sanctuary:true, open:true });
+      addDoor(f, [{tx:20,ty:7},{tx:21,ty:7}], { name:"Cửa Thư Viện" });
+      addDoor(f, [{tx:6,ty:11}], { name:"Cửa Phòng Bảo Vệ" });
+      addDoor(f, [{tx:20,ty:11},{tx:21,ty:11}], { name:"Cửa Căng Tin" });
+      // Main exit door at bottom center
+      addDoor(f, [{tx:13,ty:17},{tx:14,ty:17}], { name:"Cổng Chính Thoát Hiểm", isExit:true, locked:true });
+      // Fill Infirmary floor tiles
+      fillRect(g, 2, 2, 9, 5, T_MED);
+    } else if(f === 0){
+      addDoor(f, [{tx:6,ty:7}], { name:"Cửa Phòng Máy Phát" });
+      addDoor(f, [{tx:20,ty:7}], { name:"Cửa Kho Cũ" });
+      addDoor(f, [{tx:6,ty:11}], { name:"Cửa Hầm Lưu Trữ" });
+      addDoor(f, [{tx:20,ty:11}], { name:"Cửa Kho Hóa Chất", barricaded:true });
+    } else if(f === 2){
+      addDoor(f, [{tx:5,ty:7},{tx:6,ty:7}], { name:"Cửa Lớp 2A" });
+      addDoor(f, [{tx:20,ty:7},{tx:21,ty:7}], { name:"Cửa Phòng GV" });
+      addDoor(f, [{tx:6,ty:11}], { name:"Cửa Lớp 2B" });
+      addDoor(f, [{tx:20,ty:11}], { name:"Cửa Phòng Đội" });
+    } else if(f === 3){
+      addDoor(f, [{tx:5,ty:7},{tx:6,ty:7}], { name:"Cửa Phòng Lab", barricaded:true });
+      addDoor(f, [{tx:20,ty:7}], { name:"Cửa Sinh Học" });
+      addDoor(f, [{tx:6,ty:11}], { name:"Cửa Tin Học" });
+      addDoor(f, [{tx:20,ty:11}], { name:"Cửa Kho Dụng Cụ" });
+    } else if(f === 4){
+      // Rooftop has open courtyard walls with parapet vents!
+      fillRect(g, 1, 1, MW-2, MH-2, T_FLOOR);
+      boxWalls(g, 0, 0, MW, MH, T_RAIL);
+      fillRect(g, 12, 3, 4, 13, T_HALL);
+      boxWalls(g, 12, 1, 4, 3, T_WALL);
+      gSet(g, 13, 2, T_ELEV); gSet(g, 14, 2, T_ELEV);
+      gSet(g, 13, 3, T_HALL); gSet(g, 14, 3, T_HALL);
+      gSet(g, STAIR_L.tx, STAIR_L.ty, T_STAIR);
+      gSet(g, STAIR_R.tx, STAIR_R.ty, T_STAIR);
+      // Small Radio Shed top-left & Helipad box top-right
+      boxWalls(g, 2, 2, 7, 5, T_WALL);
+      addDoor(f, [{tx:5,ty:6}], { name:"Cửa Trạm Radio" });
+      // Concrete roof vents as cover
+      fillRect(g, 18, 4, 2, 2, T_WALL);
+      fillRect(g, 22, 12, 3, 2, T_WALL);
+      fillRect(g, 4, 12, 2, 2, T_WALL);
+      fillRect(g, 8, 13, 2, 1, T_WALL);
+    }
+
+    // Room Labels
+    if(f===0){
+      roomLabels.push({f:0,x:6,y:2.5,text:"MÁY PHÁT ĐIỆN"},{f:0,x:21,y:2.5,text:"KHO CŨ"},{f:0,x:6,y:15.2,text:"HẦM LƯU TRỮ"},{f:0,x:21,y:15.2,text:"KHO HÓA CHẤT"});
+    } else if(f===1){
+      roomLabels.push({f:1,x:6,y:1.6,text:"PHÒNG Y TẾ"},{f:1,x:21,y:2.5,text:"THƯ VIỆN"},{f:1,x:6,y:15.2,text:"BẢO VỆ"},{f:1,x:21,y:15.2,text:"CĂNG TIN"},{f:1,x:14,y:15.5,text:"CỔNG THOÁT"});
+    } else if(f===2){
+      roomLabels.push({f:2,x:6,y:2.5,text:"LỚP 2A"},{f:2,x:21,y:2.5,text:"PHÒNG GIÁO VIÊN"},{f:2,x:6,y:15.2,text:"LỚP 2B"},{f:2,x:21,y:15.2,text:"PHÒNG ĐỘI"});
+    } else if(f===3){
+      roomLabels.push({f:3,x:6,y:2.5,text:"PHÒNG THÍ NGHIỆM"},{f:3,x:21,y:2.5,text:"SINH HỌC"},{f:3,x:6,y:15.2,text:"TIN HỌC"},{f:3,x:21,y:15.2,text:"KHO DỤNG CỤ"});
+    } else if(f===4){
+      roomLabels.push({f:4,x:5.5,y:1.5,text:"TRẠM RADIO"},{f:4,x:21.5,y:8.5,text:"SÂN THƯỢNG"});
+    }
+
+    // Add interactive lockers & furniture per floor (leaving wide walkways!)
+    if(f===0){
+      addLocker(0, 2, 2, "cabinet", "Tủ Cầu Dao"); // Special breaker!
+      addLocker(0, 9, 2, "crate", "Thùng máy");
+      addLocker(0, 10, 2, "locker", "Tủ đồ Hầm");
+      addLocker(0, 17, 2, "crate", "Thùng gỗ");
+      addLocker(0, 24, 2, "locker", "Tủ kho");
+      addLocker(0, 25, 2, "cabinet", "Tủ dụng cụ");
+      addLocker(0, 2, 12, "locker", "Tủ lưu trữ");
+      addLocker(0, 3, 12, "locker", "Tủ lưu trữ");
+      addLocker(0, 9, 14, "crate", "Thùng bụi");
+      addLocker(0, 17, 12, "cabinet", "Tủ hóa chất");
+      addLocker(0, 24, 12, "locker", "Tủ bảo hộ");
+      addLocker(0, 25, 13, "crate", "Thùng kín");
+    } else if(f===1){
+      // Infirmary beds (top corners) — visual props so center is open for 24 slots!
+      props.push({f:1,tx:2,ty:2,kind:"bed"},{f:1,tx:3,ty:2,kind:"bed"},{f:1,tx:9,ty:2,kind:"bed"},{f:1,tx:10,ty:2,kind:"bed"});
+      props.push({f:1,tx:5,ty:2,kind:"desk"}); // Nurse desk
+      // Other rooms F1
+      addLocker(1, 17, 2, "cabinet", "Kệ sách");
+      addLocker(1, 24, 2, "locker", "Tủ thư viện");
+      addLocker(1, 25, 2, "locker", "Tủ góc");
+      addLocker(1, 18, 5, "desk", "Bàn đọc");
+      addLocker(1, 2, 12, "locker", "Tủ bảo vệ");
+      addLocker(1, 4, 12, "desk", "Bàn trực");
+      addLocker(1, 9, 14, "cabinet", "Tủ chìa khóa");
+      addLocker(1, 17, 12, "locker", "Tủ căng tin");
+      addLocker(1, 23, 12, "desk", "Bàn ăn");
+      addLocker(1, 25, 13, "crate", "Thùng đồ uống");
+    } else if(f===2){
+      addLocker(2, 2, 2, "locker", "Tủ lớp 2A");
+      addLocker(2, 3, 2, "locker", "Tủ lớp 2A");
+      addLocker(2, 9, 2, "locker", "Tủ cuối");
+      addLocker(2, 4, 4, "desk", "Bàn học");
+      addLocker(2, 8, 4, "desk", "Bàn học");
+      addLocker(2, 17, 2, "cabinet", "Tủ hồ sơ GV");
+      addLocker(2, 24, 2, "locker", "Tủ GV");
+      addLocker(2, 25, 2, "locker", "Tủ góc");
+      addLocker(2, 2, 12, "locker", "Tủ lớp 2B");
+      addLocker(2, 3, 12, "locker", "Tủ lớp 2B");
+      addLocker(2, 9, 13, "desk", "Bàn học");
+      addLocker(2, 17, 12, "locker", "Tủ đội");
+      addLocker(2, 24, 12, "cabinet", "Tủ cờ");
+      addLocker(2, 25, 14, "crate", "Thùng trống");
+    } else if(f===3){
+      addLocker(3, 2, 2, "cabinet", "Tủ mẫu Lab");
+      addLocker(3, 9, 2, "locker", "Tủ áo blouse");
+      addLocker(3, 10, 2, "locker", "Tủ kín");
+      addLocker(3, 4, 4, "desk", "Bàn thí nghiệm");
+      addLocker(3, 17, 2, "cabinet", "Tủ sinh học");
+      addLocker(3, 24, 2, "locker", "Tủ mẫu");
+      addLocker(3, 25, 2, "locker", "Tủ lạnh cũ");
+      addLocker(3, 2, 12, "locker", "Tủ tin học");
+      addLocker(3, 4, 12, "desk", "Máy tính cũ");
+      addLocker(3, 9, 14, "locker", "Tủ cáp");
+      addLocker(3, 17, 12, "locker", "Tủ dụng cụ");
+      addLocker(3, 24, 12, "crate", "Thùng nặng");
+      addLocker(3, 25, 13, "locker", "Tủ sắt");
+    } else if(f===4){
+      addLocker(4, 3, 3, "cabinet", "Máy Radio Cứu Hộ"); // Special radio!
+      addLocker(4, 7, 3, "locker", "Tủ kỹ thuật");
+      addLocker(4, 16, 2, "crate", "Thùng bạt");
+      addLocker(4, 25, 3, "locker", "Tủ điện thượng");
+      addLocker(4, 24, 14, "crate", "Thùng dầu");
+      addLocker(4, 10, 14, "locker", "Tủ bảo trì");
+    }
+    // Corridor hiding lockers (all floors except F4)
+    if(f < 4){
+      addLocker(f, 8, 8, "locker", "Tủ hành lang");
+      addLocker(f, 19, 8, "locker", "Tủ hành lang");
+    }
+  }
+
+  // Assign 24 spaced waiting slots inside Phòng Y Tế (F1: x=2..10, y=3..6)
+  var xs = [2.4, 3.3, 4.2, 5.1, 6.0, 6.9, 7.8, 8.7, 9.6];
+  var ys = [3.6, 4.6, 5.6];
+  for(var r=0; r<ys.length; r++){
+    for(var c=0; c<xs.length; c++){
+      if(infSlots.length < 24){
+        // Leave spawn around (5.5, 5.2) slightly free by ordering outer slots first
+        infSlots.push({ x: xs[c]*TS, y: ys[r]*TS, takenBy: null });
+      }
+    }
+  }
+  // Key items across floors
+  addItem(0, 22, 4, "axe", "Rìu Cứu Hỏa");
+  addItem(1, 19, 4, "wedge", "Nêm Gỗ");
+  addItem(2, 22, 4, "uv", "Đèn UV");
+  addItem(2, 7, 14, "wedge", "Nêm Gỗ");
+  addItem(3, 22, 13, "wedge", "Nêm Gỗ");
+
+  addItem(0,23,14,"gate","Tay Quay Cổng");
+  addItem(1,3,14,"gate","Cầu Chì Cổng");
+  addItem(2,4,14,"gate","Dầu Bôi Trơn");
+  addItem(3,8,4,"gate","Bánh Răng");
+  addItem(4,21,5,"gate","Kìm Cắt Xích");
+  addItem(0,4,14,"bow","Thân Nỏ");
+  addItem(2,20,4,"bow","Dây Nỏ");
+  addItem(3,20,4,"bow","Lẫy Nỏ");
+  addItem(1,22,14,"arrow","Vật Liệu Tên #1");
+  addItem(4,9,13,"arrow","Vật Liệu Tên #2");
+  var DECO=[["desk","Bàn học"],["plant","Chậu cây"],["toilet","Bồn cầu"],["sink","Bồn rửa mặt"],["rug","Thảm lót"],["shelf","Kệ sách"]];
+  for(var df=0;df<NF;df++){ var c=0;
+    for(var n=0;n<900 && c<10;n++){
+      var x=1+Math.floor(Math.random()*(MW-2)), y=1+Math.floor(Math.random()*(MH-2)), g=floors[df];
+      var t=g[y*MW+x]; if(t!==T_FLOOR && t!==T_MED) continue;
+      if(n<700 && g[(y-1)*MW+x]!==T_WALL && g[y*MW+x-1]!==T_WALL && g[y*MW+x+1]!==T_WALL) continue;
+      if(doorMap[df][(y+1)*MW+x]||doorMap[df][(y-1)*MW+x]||doorMap[df][y*MW+x]) continue;
+      if(lockers.some(function(l){return l.f===df&&Math.abs(l.tx-x)<2&&Math.abs(l.ty-y)<1;})) continue;
+      var d=DECO[c%DECO.length]; addLocker(df,x,y,d[0],d[1]).deco=true; c++;
+    }
+  }
+  // Extra wedges inside lockers
+  for(var k=0;k<lockers.length;k++){
+    if(lockers[k].name === "Tủ bảo hộ" || lockers[k].name === "Tủ cờ"){
+      lockers[k].item = "wedge";
+    }
+  }
+
+  bakeFloors();
+}
+
+/* ---------- PRE-BAKE STATIC FLOORS (1 drawImage per frame!) ---------- */
+function bakeFloors(){
+  floorStatic = [];
+  for(var f=0; f<NF; f++){
+    var c = document.createElement("canvas");
+    c.width = FW; c.height = FH;
+    var g = c.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    var grid = floors[f];
+
+    // Floor palettes
+    var pal = [
+      { fl:"#1d222e", fl2:"#181d28", hl:"#242a38", wt:"#3c4252", wf:"#292e3b" }, // B1
+      { fl:"#3a4252", fl2:"#353d4c", hl:"#475166", wt:"#687387", wf:"#485061" }, // F1
+      { fl:"#3d3a46", fl2:"#36333e", hl:"#484c5e", wt:"#656a7c", wf:"#464957" }, // F2
+      { fl:"#2d3e48", fl2:"#283842", hl:"#394a56", wt:"#526975", wf:"#394952" }, // F3
+      { fl:"#181e2c", fl2:"#151a27", hl:"#222a3a", wt:"#3c4352", wf:"#272c38" }  // F4
+    ][f];
+
+    for(var ty=0; ty<MH; ty++){
+      for(var tx=0; tx<MW; tx++){
+        var t = grid[ty*MW+tx];
+        var px = tx*TS, py = ty*TS;
+        if(t === T_WALL){
+          g.fillStyle = pal.wf; g.fillRect(px, py, TS, TS);
+          g.fillStyle = pal.wt; g.fillRect(px, py, TS, 12);
+          g.fillStyle = "rgba(0,0,0,0.22)"; g.fillRect(px, py+TS-4, TS, 4);
+          g.fillStyle = "rgba(255,255,255,0.06)"; g.fillRect(px, py+12, TS, 2);
+          // subtle brick line
+          g.fillStyle = "rgba(0,0,0,0.14)";
+          g.fillRect(px, py+20, TS, 1);
+          g.fillRect(px+((ty%2)*14+6), py+12, 1, 8);
+          g.fillRect(px+((ty%2)*8+16), py+20, 1, 8);
+        } else if(t === T_RAIL){
+          g.fillStyle = "#101624"; g.fillRect(px, py, TS, TS);
+          g.fillStyle = "#3f4a5c"; g.fillRect(px, py+4, TS, 6);
+          g.fillStyle = "#262f3d"; g.fillRect(px, py+10, TS, 16);
+          g.fillStyle = "#5c687c"; g.fillRect(px+2, py+4, TS-4, 2);
+        } else if(t === T_MED){
+          g.fillStyle = ((tx+ty)%2===0) ? "#c8dbe0" : "#b5ccd4";
+          g.fillRect(px, py, TS, TS);
+          g.fillStyle = "rgba(15,23,42,0.06)"; g.fillRect(px, py+TS-1, TS, 1); g.fillRect(px+TS-1, py, 1, TS);
+        } else if(t === T_HALL){
+          g.fillStyle = ((tx+ty)%2===0) ? pal.hl : pal.fl;
+          g.fillRect(px, py, TS, TS);
+          g.fillStyle = "rgba(0,0,0,0.08)"; g.fillRect(px, py+TS-1, TS, 1);
+        } else if(t === T_STAIR){
+          g.fillStyle = "#2d3748"; g.fillRect(px, py, TS, TS);
+          for(var s=0; s<5; s++){
+            g.fillStyle = (s%2===0) ? "#64748b" : "#475569";
+            g.fillRect(px+3, py+4+s*5, TS-6, 4);
+          }
+          g.fillStyle = "#f59e0b"; g.fillRect(px+3, py+2, TS-6, 2);
+          g.fillRect(px+3, py+TS-4, TS-6, 2);
+        } else if(t === T_ELEV){
+          g.fillStyle = "#1f2937"; g.fillRect(px, py, TS, TS);
+          g.fillStyle = "#64748b"; g.fillRect(px+2, py+2, TS-4, TS-4);
+          g.fillStyle = "#334155"; g.fillRect(px+4, py+4, 11, TS-6); g.fillRect(px+17, py+4, 11, TS-6);
+          g.fillStyle = "#f59e0b"; g.fillRect(px+12, py+1, 8, 3);
+        } else if(t === T_EXIT){
+          g.fillStyle = "#1e3a2f"; g.fillRect(px, py, TS, TS);
+          g.fillStyle = "#34d399"; g.fillRect(px+6, py+10, TS-12, 4);
+        } else {
+          g.fillStyle = ((tx+ty)%2===0) ? pal.fl : pal.fl2;
+          g.fillRect(px, py, TS, TS);
+          g.fillStyle = "rgba(0,0,0,0.09)"; g.fillRect(px, py+TS-1, TS, 1); g.fillRect(px+TS-1, py, 1, TS);
+        }
+      }
+    }
+
+    // Room labels baked cleanly
+    g.font = "bold 9px monospace";
+    g.textAlign = "center";
+    for(var rl=0; rl<roomLabels.length; rl++){
+      var lb = roomLabels[rl];
+      if(lb.f !== f) continue;
+      g.fillStyle = "rgba(0,0,0,0.45)";
+      g.fillText(lb.text, lb.x*TS+1, lb.y*TS+1);
+      g.fillStyle = f===1 && lb.text==="PHÒNG Y TẾ" ? "#0f766e" : "rgba(226,232,240,0.55)";
+      g.fillText(lb.text, lb.x*TS, lb.y*TS);
+    }
+
+    // Red cross rug in Phòng Y Tế
+    if(f===1){
+      g.fillStyle = "rgba(239,68,68,0.2)"; g.fillRect(5*TS+2, 3*TS+6, 2*TS-4, 2*TS-8);
+      g.fillStyle = "#dc2626";
+      g.fillRect(6*TS-4, 3*TS+14, 8, 28);
+      g.fillRect(6*TS-14, 4*TS-4, 28, 8);
+    }
+
+    // Helipad ring on F4
+    if(f===4){
+      g.strokeStyle = "rgba(250,204,21,0.35)"; g.lineWidth = 3;
+      g.beginPath(); g.arc(21.5*TS, 9.5*TS, 44, 0, Math.PI*2); g.stroke();
+      g.fillStyle = "rgba(250,204,21,0.35)"; g.font = "bold 28px monospace";
+      g.fillText("H", 21.5*TS, 9.5*TS + 9);
+    }
+
+    // Static decorative props (beds/nurse desk)
+    for(var p=0; p<props.length; p++){
+      var pr = props[p]; if(pr.f !== f) continue;
+      var bx = pr.tx*TS, by = pr.ty*TS;
+      if(pr.kind === "bed"){
+        g.fillStyle = "#1e293b"; g.fillRect(bx+3, by+2, TS-6, TS-2);
+        g.fillStyle = "#f8fafc"; g.fillRect(bx+5, by+4, TS-10, TS-6);
+        g.fillStyle = "#e0f2fe"; g.fillRect(bx+5, by+12, TS-10, TS-14);
+        g.fillStyle = "#93c5fd"; g.fillRect(bx+7, by+5, TS-14, 6);
+      } else if(pr.kind === "desk"){
+        g.fillStyle = "#451a03"; g.fillRect(bx+2, by+8, TS-4, TS-10);
+        g.fillStyle = "#92400e"; g.fillRect(bx+2, by+6, TS-4, 10);
+        g.fillStyle = "#fef3c7"; g.fillRect(bx+8, by+8, 10, 6);
+      }
+    }
+
+    floorStatic.push(c);
+  }
+}
+
+/* ---------- SPRITE FACTORY (CHIBI PIXEL ART & KILLERS) ---------- */
+function createChibiSprite(cfg){
+  // 24 x 28 px crisp chibi pixel art matching reference sheet style
+  var frames = [];
+  for(var fr=0; fr<2; fr++){
+    var c = document.createElement("canvas");
+    c.width = 24; c.height = 28;
+    var g = c.getContext("2d");
+    var bob = fr === 1 ? -1 : 0;
+
+    // Outline helper
+    g.fillStyle = "#121016";
+    // Head outline
+    g.fillRect(5, 3+bob, 14, 12);
+    g.fillRect(4, 4+bob, 16, 10);
+    // Hair top outline
+    g.fillRect(4, 1+bob, 16, 5);
+    g.fillRect(5, 0+bob, 14, 2);
+
+    // Body outline
+    g.fillRect(6, 15+bob, 12, 9);
+    g.fillRect(4, 16+bob, 16, 6);
+    // Legs outline
+    var lOff = fr===0 ? 0 : -1, rOff = fr===0 ? 0 : 1;
+    g.fillRect(6, 23+lOff, 5, 4);
+    g.fillRect(13, 23+rOff, 5, 4);
+
+    // Hair fill
+    g.fillStyle = cfg.hair;
+    g.fillRect(5, 2+bob, 14, 6);
+    g.fillRect(5, 6+bob, 2, 6);
+    g.fillRect(17, 6+bob, 2, 6);
+    if(cfg.hairStyle === "bun"){ g.fillStyle="#121016"; g.fillRect(9,-1+bob,6,3); g.fillStyle=cfg.hair; g.fillRect(10,0+bob,4,2); }
+    if(cfg.hairStyle === "long"){ g.fillRect(4, 7+bob, 2, 8); g.fillRect(18, 7+bob, 2, 8); }
+    if(cfg.hairStyle === "spiky"){ g.fillRect(6,0+bob,3,2); g.fillRect(10,0+bob,3,2); g.fillRect(14,0+bob,3,2); }
+    if(cfg.hairStyle === "pony"){ g.fillStyle=cfg.hair; g.fillRect(18,4+bob,3,7); }
+
+    // Nurse cap
+    if(cfg.nurse){
+      g.fillStyle="#121016"; g.fillRect(7, -1+bob, 10, 5);
+      g.fillStyle="#f8fafc"; g.fillRect(8, 0+bob, 8, 4);
+      g.fillStyle="#dc2626"; g.fillRect(11, 1+bob, 2, 3); g.fillRect(10, 2+bob, 4, 1);
+    }
+
+    // Face skin
+    g.fillStyle = cfg.skin || "#f3cfa6";
+    g.fillRect(6, 7+bob, 12, 7);
+    g.fillRect(7, 6+bob, 10, 1);
+    // Bangs shadow
+    g.fillStyle = cfg.hair;
+    g.fillRect(6, 6+bob, 3, 2); g.fillRect(15, 6+bob, 3, 2); g.fillRect(10, 6+bob, 3, 1);
+
+    // Expressive dark pixel eyes
+    g.fillStyle = "#16141a";
+    g.fillRect(8, 9+bob, 2, 3);
+    g.fillRect(14, 9+bob, 2, 3);
+    g.fillStyle = "rgba(255,255,255,0.6)";
+    g.fillRect(8, 9+bob, 1, 1); g.fillRect(14, 9+bob, 1, 1);
+
+    if(cfg.glasses){
+      g.fillStyle = "#1e293b";
+      g.fillRect(7,9+bob,4,1); g.fillRect(7,12+bob,4,1); g.fillRect(11,10+bob,2,1);
+      g.fillRect(13,9+bob,4,1); g.fillRect(13,12+bob,4,1);
+    }
+
+    // Shirt / Blouse
+    g.fillStyle = cfg.shirt;
+    g.fillRect(7, 16+bob, 10, 6);
+    g.fillRect(5, 17+bob, 2, 4);
+    g.fillRect(17, 17+bob, 2, 4);
+    if(cfg.scarf){
+      g.fillStyle = cfg.scarf; g.fillRect(7, 15+bob, 10, 2); g.fillRect(14, 17+bob, 2, 4);
+    } else if(cfg.nurse){
+      g.fillStyle = "#dc2626"; g.fillRect(11, 17+bob, 2, 3);
+    } else {
+      // School collar
+      g.fillStyle = "#f1f5f9"; g.fillRect(10, 16+bob, 4, 2);
+    }
+
+    // Pants / Skirt
+    g.fillStyle = cfg.pants;
+    g.fillRect(7, 22+bob, 10, 2);
+    g.fillRect(7, 24+lOff, 3, 2);
+    g.fillRect(14, 24+rOff, 3, 2);
+    // Shoes
+    g.fillStyle = "#26222c";
+    g.fillRect(7, 25+lOff, 3, 1);
+    g.fillRect(14, 25+rOff, 3, 1);
+    frames.push(c);
+  }
+  return frames;
+}
+
+function createDogKillerFrames(){
+  // Tall hunched white-grey dog-headed humanoid (source 1 & 3)
+  var frames = [];
+  for(var i=0; i<4; i++){
+    var chase = i >= 2;
+    var step = i % 2;
+    var c = document.createElement("canvas");
+    c.width = 40; c.height = 56;
+    var g = c.getContext("2d");
+    var lean = chase ? 2 : 0;
+    var bob = step ? -1 : 0;
+
+    // Legs (skinny bent humanoid)
+    g.fillStyle = "#b9b4a8";
+    g.fillRect(14, 34+bob, 3, 16 - (step?2:0));
+    g.fillRect(22, 34+bob, 3, 16 + (step?1:-1));
+    g.fillStyle = "#8a857a";
+    g.fillRect(12, 50-(step?2:0), 6, 3);
+    g.fillRect(22, 50+(step?1:-1), 6, 3);
+
+    // Torso (gaunt pale hunched)
+    g.fillStyle = "#c8c4b8";
+    g.fillRect(13+lean, 17+bob, 12, 18);
+    g.fillStyle = "#9c978d"; // rib shadows
+    g.fillRect(15+lean, 21+bob, 8, 1);
+    g.fillRect(15+lean, 24+bob, 8, 1);
+    g.fillRect(16+lean, 27+bob, 6, 1);
+
+    // Long dangling arms with blood-tipped claws
+    var armY = chase ? 19 : 21;
+    g.fillStyle = "#beb9ac";
+    g.fillRect(8+lean, armY+bob, 5, chase?20:23);
+    g.fillRect(25+lean, armY+bob, 5, chase?22:21);
+    // Claws + blood tips
+    g.fillStyle = "#d6d1c6";
+    g.fillRect(7+lean, armY+bob+(chase?19:22), 5, 4);
+    g.fillRect(26+lean, armY+bob+(chase?21:20), 5, 4);
+    g.fillStyle = "#991b1b";
+    g.fillRect(7+lean, armY+bob+(chase?22:25), 2, 3);
+    g.fillRect(10+lean, armY+bob+(chase?22:25), 2, 3);
+    g.fillRect(27+lean, armY+bob+(chase?24:23), 2, 3);
+    g.fillRect(30+lean, armY+bob+(chase?24:23), 2, 3);
+
+    // Dog head (grey-blue pale, floppy ears, long snout, black heart nose, hollow eyes)
+    g.fillStyle = "#8a94a6";
+    g.fillRect(11+lean, 3+bob, 16, 12);
+    // Floppy ears
+    g.fillStyle = "#5b6475";
+    g.fillRect(7+lean, 6+bob, 4, 11);
+    g.fillRect(27+lean, 6+bob, 4, 11);
+    // Highlight forehead
+    g.fillStyle = "#a3adc0";
+    g.fillRect(14+lean, 3+bob, 10, 4);
+    // Long snout dropping down
+    g.fillStyle = "#949eb0";
+    g.fillRect(15+lean, 10+bob, 8, 9);
+    g.fillStyle = "#7a8496";
+    g.fillRect(14+lean, 12+bob, 1, 6);
+    g.fillRect(23+lean, 12+bob, 1, 6);
+    // Heart-shaped black nose
+    g.fillStyle = "#08080c";
+    g.fillRect(16+lean, 16+bob, 6, 3);
+    g.fillRect(17+lean, 19+bob, 4, 1);
+    // Hollow staring eyes
+    g.fillStyle = "#060609";
+    g.fillRect(13+lean, 7+bob, 4, 4);
+    g.fillRect(21+lean, 7+bob, 4, 4);
+    g.fillStyle = "#d8dee9";
+    g.fillRect(14+lean, 8+bob, 2, 2);
+    g.fillRect(22+lean, 8+bob, 2, 2);
+    g.fillStyle = "#060609";
+    g.fillRect(15+lean, 8+bob, 1, 1);
+    g.fillRect(22+lean, 8+bob, 1, 1);
+    frames.push(c);
+  }
+  return frames;
+}
+
+function createDemonKillerFrames(){
+  // Tall black spindly demon with red face, messy hair, devil tail (source 4 & 5)
+  var frames = [];
+  for(var i=0; i<4; i++){
+    var chase = i >= 2;
+    var step = i % 2;
+    var c = document.createElement("canvas");
+    c.width = 42; c.height = 58;
+    var g = c.getContext("2d");
+    var bob = step ? -1 : 0;
+    var tailSway = step ? 2 : -2;
+
+    // Devil tail curving out with pointed tip
+    g.fillStyle = "#12151f";
+    g.fillRect(24, 30+bob, 6, 2);
+    g.fillRect(29, 28+bob+tailSway, 2, 6);
+    g.fillRect(30, 34+bob, 4, 2);
+    g.fillRect(10, 38+bob, 22, 2);
+    // Pointed tail tip
+    g.fillStyle = "#1a1f2c";
+    g.fillRect(6, 36+bob+tailSway, 5, 5);
+    g.fillStyle = "#7f1d1d";
+    g.fillRect(5, 38+bob+tailSway, 2, 2);
+
+    // Very thin black legs
+    g.fillStyle = "#0c0e14";
+    g.fillRect(16, 34+bob, 3, 21 - (step?2:0));
+    g.fillRect(23, 34+bob, 3, 21 + (step?1:-1));
+    g.fillRect(14, 53-(step?2:0), 6, 3);
+    g.fillRect(22, 53+(step?1:-1), 6, 3);
+
+    // Slender pitch-black torso
+    g.fillStyle = "#0a0c12";
+    g.fillRect(15, 16+bob, 12, 19);
+    g.fillStyle = "#1f2433";
+    g.fillRect(17, 19+bob, 8, 1);
+    g.fillRect(17, 23+bob, 8, 1);
+
+    // Long skeletal black arms
+    g.fillStyle = "#0c0e14";
+    g.fillRect(9, 17+bob, 4, chase?20:23);
+    g.fillRect(29, 17+bob, 4, chase?22:21);
+    g.fillStyle = "#991b1b";
+    g.fillRect(8, (chase?36:39)+bob, 2, 3);
+    g.fillRect(11, (chase?36:39)+bob, 2, 3);
+    g.fillRect(29, (chase?38:37)+bob, 2, 3);
+    g.fillRect(32, (chase?38:37)+bob, 2, 3);
+
+    // Messy dark grey hair tufts
+    g.fillStyle = "#4b5563";
+    g.fillRect(11, 4+bob, 4, 5);
+    g.fillRect(9, 7+bob, 3, 3);
+    g.fillRect(27, 4+bob, 4, 5);
+    g.fillRect(30, 7+bob, 3, 3);
+
+    // Bright crimson red demon head
+    g.fillStyle = "#991b1b";
+    g.fillRect(15, 2+bob, 12, 14);
+    g.fillStyle = "#dc2626";
+    g.fillRect(16, 3+bob, 10, 11);
+    g.fillStyle = "#140505";
+    g.fillRect(20, 4+bob, 2, 4); // inverted cross hint
+    g.fillRect(19, 6+bob, 4, 1);
+    // Dark eye sockets + glowing amber pupils
+    g.fillStyle = "#050507";
+    g.fillRect(16, 7+bob, 4, 3);
+    g.fillRect(22, 7+bob, 4, 3);
+    g.fillStyle = chase ? "#fde047" : "#f97316";
+    g.fillRect(17, 8+bob, 2, 1);
+    g.fillRect(23, 8+bob, 2, 1);
+    // Jagged teeth grin
+    g.fillStyle = "#090404";
+    g.fillRect(17, 11+bob, 8, 4);
+    g.fillStyle = "#fde68a";
+    g.fillRect(18, 11+bob, 1, 2); g.fillRect(20, 11+bob, 1, 2); g.fillRect(22, 11+bob, 1, 2); g.fillRect(24, 11+bob, 1, 2);
+    g.fillRect(19, 13+bob, 1, 1); g.fillRect(22, 13+bob, 1, 1);
+
+    frames.push(c);
+  }
+  return frames;
+}
+
+var dogFrames = createDogKillerFrames();
+var demonFrames = createDemonKillerFrames();
+var playerFrames = createChibiSprite({ hair:"#1e1b24", shirt:"#1d4ed8", scarf:"#ef4444", pants:"#1f2937", skin:"#f3cfa6" });
+var nurseFrames = createChibiSprite({ hair:"#5c4033", hairStyle:"bun", nurse:true, shirt:"#f8fafc", pants:"#e2e8f0", skin:"#f6d5b3" });
+
+/* ---------- NPC ROSTER (21 STUDENTS + Y TÁ MINH = 22) ---------- */
+var NAMED_STUDENTS = [
+  { name:"Nam Quang", role:"companion", hair:"#1f2937", hairStyle:"spiky", shirt:"#0f766e", pants:"#334155" },
+  { name:"Phan Anh", role:"companion", hair:"#451a03", hairStyle:"long", shirt:"#9333ea", pants:"#1e293b" },
+  { name:"Hà Linh", role:"student", hair:"#292524", hairStyle:"pony", shirt:"#ec4899", pants:"#374151" },
+  { name:"Minh Khôi", role:"student", hair:"#18181b", glasses:true, shirt:"#d97706", pants:"#1f2937" },
+  { name:"Bảo Ngọc", role:"student", hair:"#7c2d12", hairStyle:"bun", shirt:"#16a34a", pants:"#334155" },
+  { name:"Gia Huy", role:"student", hair:"#3f3f46", shirt:"#4f46e5", pants:"#1e293b" }
+];
+var RAND_NAMES = ["Tuấn","Trang","Dũng","My","Khang","Vy","Sơn","Ngân","Đạt","Thảo","Hải","Nhi","Yến","Long","Chi","An","Bình","Khoa","Phương"];
+var RAND_SHIRTS = ["#64748b","#475569","#2563eb","#0891b2","#059669","#ca8a04","#ea580c","#be123c","#7c3aed","#57534e"];
+var RAND_HAIRS = ["#18181b","#292524","#451a03","#713f12","#3f3f46","#5c4033"];
+var RAND_STYLES = ["","long","bun","spiky","pony"];
+
+/* ---------- GAME STATE ---------- */
+var state = "TITLE"; // TITLE, PLAY, DIALOGUE, ELEV, QUEST, JUMPSCARE, RECOVER, GAMEOVER, ENDING
+var lives = 3;
+var camX = 6*TS, camY = 5*TS, camZoom = 1.0;
+var shakeMode = 0; // 0 = OFF (default!), 1 = LIGHT
+var powerOn = true, blackoutTimer = 75;
+var missionAccepted = false, betrayerExposed = false, betrayerInInf = false;
+var elapsedTime = 0;
+var samplesFound = 0, rescuedCount = 0;
+var radioCalled = false;
+var lastKillerName = "", lastKillerType = "dog";
+var jumpscareTimer = 0;
+var invulnTimer = 0;
+var floorFade = 0;
+var toastTimer = 0;
+var flashTimer = 0;
+var uvPulseTimer = 0;
+
+var player = {
+  x: 6*TS, y: 5.1*TS, f: 1,
+  angle: 0, stance: 0, // 0=WALK, 1=SNEAK, 2=RUN
+  stamina: 100, breath: 100, holdingBreath: false,
+  hidingLockerId: null,
+  hasFlashlight: false, flashlightOn: false,
+  hasAxe: false, hasUV: false, uvCd: 0, hasKeycard: false, wedges: 1,
+  moving: false, animT: 0, facing: 1
+};
+
+var npcs = [];
+var nurseNpc = null;
+var killers = [];
+var dustPuffs = [];
+var dlgQueue = [];
+var dlgCb = null;
+
+var usedKeys = {};
+var lastMouseAim = 0;
+var keys = {};
+var joyVec = { x: 0, y: 0, active: false, id: null };
+
+function resetGame(){
+  buildWorld();
+  lives = 3;
+  powerOn = true; blackoutTimer = 85;
+  missionAccepted = false; betrayerExposed = false; betrayerInInf = false;
+  elapsedTime = 0; samplesFound = 0; rescuedCount = 0; radioCalled = false;
+  jumpscareTimer = 0; invulnTimer = 2.0; floorFade = 0; uvPulseTimer = 0;
+  dustPuffs = [];
+
+  player.f = 1; player.x = 6.0*TS; player.y = 5.0*TS;
+  player.angle = -Math.PI*0.5; player.stance = 0;
+  player.stamina = 100; player.breath = 100; player.holdingBreath = false;
+  player.hidingLockerId = null;
+  player.hasFlashlight = false; player.flashlightOn = false;
+  player.hasAxe = false; player.hasUV = false; player.uvCd = 0;
+  player.hasKeycard = false; player.wedges = 1;
+  player.moving = false; player.animT = 0; player.facing = 1;
+
+  camX = player.x; camY = player.y;
+
+  // Create Nurse Minh right inside Phòng Y Tế
+  nurseNpc = {
+    id: 0, name: "Y tá Minh", role: "nurse", isNurse: true,
+    f: 1, x: 5.5*TS, y: 3.15*TS, state: "NURSE",
+    sprites: nurseFrames, animT: 0, bubble: ""
+  };
+
+  // Spawn 21 Student NPCs (strict unique spawn keys + bi-directional locker sync!)
+  npcs = [];
+  var usedLockers = {};
+  var candidateLockers = lockers.filter(function(l){
+    return !l.deco && !(l.f === 0 && l.name === "Tủ Cầu Dao") && !(l.f === 4 && l.name === "Máy Radio Cứu Hộ");
+  });
+  // Shuffle candidate lockers deterministically-randomly
+  for(var i=candidateLockers.length-1;i>0;i--){
+    var j = Math.floor(Math.random()*(i+1));
+    var tmp = candidateLockers[i]; candidateLockers[i] = candidateLockers[j]; candidateLockers[j] = tmp;
+  }
+
+  var roster = [];
+  for(var a=0;a<NAMED_STUDENTS.length;a++){
+    var ns = NAMED_STUDENTS[a];
+    roster.push({ name: ns.name, role: ns.role, hair: ns.hair, hairStyle: ns.hairStyle||"", glasses:!!ns.glasses, shirt: ns.shirt, pants: ns.pants });
+  }
+  // 4 regular + 10 random + 1 betrayer = 15 more (total 21 students!)
+  var namePool = RAND_NAMES.slice();
+  for(var k=namePool.length-1;k>0;k--){
+    var m = Math.floor(Math.random()*(k+1));
+    var tn = namePool[k]; namePool[k] = namePool[m]; namePool[m] = tn;
+  }
+  for(var b=0; b<15; b++){
+    roster.push({
+      name: (b===14 ? "Minh Đức" : b<4 ? ["Trí","Đăng Dương","Lê Dương","Phúc"][b] : ("SV " + namePool[b])),
+      role: (b===14 ? "betrayer" : b<4 ? "companion" : "student"),
+      hair: RAND_HAIRS[b % RAND_HAIRS.length],
+      hairStyle: RAND_STYLES[b % RAND_STYLES.length],
+      glasses: (b % 4 === 1),
+      shirt: RAND_SHIRTS[b % RAND_SHIRTS.length],
+      pants: (b%2===0 ? "#1f2937" : "#334155")
+    });
+  }
+
+  for(var idx=0; idx<roster.length; idx++){
+    var cfg = roster[idx];
+    var lck = null;
+    for(var c=0; c<candidateLockers.length; c++){
+      if(!usedLockers[candidateLockers[c].id]){
+        lck = candidateLockers[c];
+        usedLockers[lck.id] = true;
+        break;
+      }
+    }
+    var n = {
+      id: idx + 1,
+      name: cfg.name,
+      role: cfg.role,
+      isBetrayer: cfg.role === "betrayer",
+      f: lck ? lck.f : (idx % 4),
+      x: lck ? lck.x : (4 + (idx%5)*4)*TS,
+      y: lck ? lck.y : 9*TS,
+      lockerId: lck ? lck.id : null,
+      state: "HIDDEN", // HIDDEN, FOLLOW, RUN_INFIRMARY, SAFE, EXPOSED
+      slotIdx: -1,
+      path: [], pathTimer: 0, floorCd: 0,
+      stuckT: 0, lastPx: 0, lastPy: 0,
+      sprites: createChibiSprite(cfg),
+      animT: Math.random()*10, facing: 1,
+      bubble: "", bubbleT: 0,
+      shadowWeird: cfg.role === "betrayer"
+    };
+    if(lck) lck.occupantId = n.id;
+    npcs.push(n);
+  }
+
+  // Spawn 2 Killers safely away from Phòng Y Tế
+  killers = [
+    {
+      id: 1, type: "dog", name: "Người Đầu Chó",
+      f: 2, x: 20*TS, y: 9.5*TS,
+      state: "PATROL", patrolSpeed: 1.05*TS, chaseSpeed: 1.90*TS,
+      path: [], targetX: 0, targetY: 0, targetF: 2,
+      stunT: 0, searchT: 0, patrolT: 0, floorCd: 0,
+      animT: 0, facing: -1, frames: dogFrames, wedgeBreakT: 0
+    },
+    {
+      id: 2, type: "demon", name: "Quỷ Mặt Đỏ",
+      f: 0, x: 20*TS, y: 9.5*TS,
+      state: "PATROL", patrolSpeed: 0.98*TS, chaseSpeed: 1.78*TS,
+      path: [], targetX: 0, targetY: 0, targetF: 0,
+      stunT: 0, searchT: 0, patrolT: 0, floorCd: 0,
+      animT: 0, facing: 1, frames: demonFrames, wedgeBreakT: 0
+    }
+  ];
+
+  player.got={gate:0,bow:0,arrow:0}; player.gateKit=false; player.hasBow=false; player.arrows=0;
+  items.forEach(function(it){
+    if(!player.got.hasOwnProperty(it.kind)) return;
+    for(var r=0;r<5;r++) for(var dy=-r;dy<=r;dy++) for(var dx=-r;dx<=r;dx++){
+      var x=it.tx+dx,y=it.ty+dy;
+      if(!isTileSolidForEntity(it.f,x,y,false,false) && !lockers.some(function(l){return l.f===it.f&&l.tx===x&&l.ty===y;})){
+        it.tx=x; it.ty=y; it.x=x*TS+16; it.y=y*TS+16; return;
+      }
+    }
+  });
+  items.forEach(function(it){
+    var pool=lockers.filter(function(l){ return l.f===it.f && !l.loot && !lockedRoom(l) && inRoom(it.name,l) && l.name!=="Tủ Cầu Dao" && l.name!=="Máy Radio Cứu Hộ" && (it.kind!=="axe"||(l.tx>=15&&l.ty<=6)); });
+    if(!pool.length) pool=lockers.filter(function(l){return l.f===it.f && !l.loot && !lockedRoom(l) && !/Cầu Dao|Radio/.test(l.name);});
+    var l=pool[Math.floor(Math.random()*pool.length)];
+    if(l){ l.loot=it; it.taken=true; }
+  });
+  setupLocks();
+  updateInvStrip();
+  updateStanceUI();
+  updateHUD(true);
+}
+
+/* ---------- COLLISION & ANTI-STUCK ---------- */
+function isTileSolidForEntity(f, tx, ty, isKiller, canOpenDoors){
+  if(tx<0 || ty<0 || tx>=MW || ty>=MH) return true;
+  var t = floors[f][ty*MW + tx];
+  if(t === T_WALL || t === T_RAIL || t === T_VOID) return true;
+  var d = doorMap[f][ty*MW + tx];
+  if(d){
+    if(isKiller && d.sanctuary) return true; // Killers respect Infirmary sanctuary
+    if(d.open) return false;
+    if(d.barricaded) return true;
+    if(d.wedged) return true;
+    if(d.locked) return true;
+    if(canOpenDoors && !isKiller) return false;
+    return !d.open;
+  }
+  return false;
+}
+
+function isPointBlocked(f, x, y, r, isKiller){
+  var x0 = Math.floor((x - r) / TS), x1 = Math.floor((x + r) / TS);
+  var y0 = Math.floor((y - r) / TS), y1 = Math.floor((y + r) / TS);
+  for(var ty=y0; ty<=y1; ty++){
+    for(var tx=x0; tx<=x1; tx++){
+      if(isTileSolidForEntity(f, tx, ty, isKiller, false)) return true;
+    }
+  }
+  return false;
+}
+
+function moveAxisSeparated(ent, dx, dy, r, isKiller){
+  if(dx !== 0){
+    var nx = ent.x + dx;
+    if(!isPointBlocked(ent.f, nx, ent.y, r, isKiller)) ent.x = nx;
+  }
+  if(dy !== 0){
+    var ny = ent.y + dy;
+    if(!isPointBlocked(ent.f, ent.x, ny, r, isKiller)) ent.y = ny;
+  }
+}
+
+function antiStuckEntity(ent, r){
+  if(!isPointBlocked(ent.f, ent.x, ent.y, r, false)) return;
+  var btx = Math.floor(ent.x / TS), bty = Math.floor(ent.y / TS);
+  for(var rad=1; rad<=2; rad++){
+    for(var dy=-rad; dy<=rad; dy++){
+      for(var dx=-rad; dx<=rad; dx++){
+        var tx = btx + dx, ty = bty + dy;
+        var cx = tx*TS + TS*0.5, cy = ty*TS + TS*0.5;
+        if(!isPointBlocked(ent.f, cx, cy, r, false)){
+          ent.x = cx; ent.y = cy; return;
+        }
+      }
+    }
+  }
+}
+
+function pushEntitiesOutOfDoor(door){
+  var list = [player];
+  for(var i=0;i<npcs.length;i++){
+    if(npcs[i].f === door.f && npcs[i].state !== "HIDDEN") list.push(npcs[i]);
+  }
+  for(var e=0; e<list.length; e++){
+    var ent = list[e];
+    if(ent.f !== door.f) continue;
+    for(var k=0;k<door.tiles.length;k++){
+      var dt = door.tiles[k];
+      var dx = ent.x - (dt.tx*TS + TS*0.5);
+      var dy = ent.y - (dt.ty*TS + TS*0.5);
+      if(Math.abs(dx) < TS*0.62 && Math.abs(dy) < TS*0.62){
+        if(door.horiz){
+          ent.y = (dy >= 0) ? (dt.ty+1)*TS + 10 : dt.ty*TS - 10;
+        } else {
+          ent.x = (dx >= 0) ? (dt.tx+1)*TS + 10 : dt.tx*TS - 10;
+        }
+        antiStuckEntity(ent, 7);
+      }
+    }
+  }
+}
+
+/* ---------- ZERO-GC BFS ---------- */
+function findPath(f, sx, sy, gx, gy, allowDoorOpen){
+  var sTx = Math.max(0, Math.min(MW-1, Math.floor(sx / TS)));
+  var sTy = Math.max(0, Math.min(MH-1, Math.floor(sy / TS)));
+  var gTx = Math.max(0, Math.min(MW-1, Math.floor(gx / TS)));
+  var gTy = Math.max(0, Math.min(MH-1, Math.floor(gy / TS)));
+  if(sTx === gTx && sTy === gTy) return [];
+
+  bfsStamp++;
+  if(bfsStamp > 4000000000){ bfsVis.fill(0); bfsStamp = 1; }
+  var start = sTy * MW + sTx;
+  var goal = gTy * MW + gTx;
+  var head = 0, tail = 0;
+  bfsQ[tail++] = start;
+  bfsVis[start] = bfsStamp;
+  bfsPar[start] = -1;
+
+  var found = false, iter = 0;
+  var DIRS = [1,0,-1,0,0,1,0,-1];
+  while(head < tail && iter < BFS_N){
+    iter++;
+    var cur = bfsQ[head++];
+    if(cur === goal){ found = true; break; }
+    var cx = cur % MW, cy = (cur / MW) | 0;
+    for(var d=0; d<4; d++){
+      var nx = cx + DIRS[d*2], ny = cy + DIRS[d*2+1];
+      if(nx<0 || ny<0 || nx>=MW || ny>=MH) continue;
+      var ni = ny * MW + nx;
+      if(bfsVis[ni] === bfsStamp) continue;
+      if(ni !== goal && isTileSolidForEntity(f, nx, ny, !allowDoorOpen, allowDoorOpen)) continue;
+      bfsVis[ni] = bfsStamp;
+      bfsPar[ni] = cur;
+      bfsQ[tail++] = ni;
+    }
+  }
+  if(!found) return null;
+  var path = [];
+  var p = goal;
+  while(p !== -1 && p !== start){
+    path.push({ tx: p % MW, ty: (p / MW) | 0 });
+    p = bfsPar[p];
+  }
+  path.reverse();
+  return path;
+}
+
+/* ---------- RAYCAST LOS ---------- */
+function hasLOS(f, x0, y0, x1, y1, maxDist){
+  var dx = x1 - x0, dy = y1 - y0;
+  var dist = Math.hypot(dx, dy);
+  if(dist > maxDist) return false;
+  var steps = Math.ceil(dist / 8);
+  for(var i=1; i<steps; i++){
+    var t = i / steps;
+    var tx = Math.floor((x0 + dx*t) / TS);
+    var ty = Math.floor((y0 + dy*t) / TS);
+    if(tx<0||ty<0||tx>=MW||ty>=MH) return false;
+    var tl = floors[f][ty*MW+tx];
+    if(tl === T_WALL || tl === T_VOID) return false;
+    var dr = doorMap[f][ty*MW+tx];
+    if(dr && !dr.open) return false;
+  }
+  return true;
+}
+
+function castRay(f, ox, oy, ang, maxD){
+  var cos = Math.cos(ang), sin = Math.sin(ang);
+  var step = 6;
+  for(var d=step; d<=maxD; d+=step){
+    var rx = ox + cos*d, ry = oy + sin*d;
+    var tx = Math.floor(rx / TS), ty = Math.floor(ry / TS);
+    if(tx<0||ty<0||tx>=MW||ty>=MH) return { x: rx, y: ry };
+    var tl = floors[f][ty*MW+tx];
+    if(tl === T_WALL || tl === T_VOID) return { x: rx, y: ry };
+    var dr = doorMap[f][ty*MW+tx];
+    if(dr && !dr.open) return { x: rx, y: ry };
+  }
+  return { x: ox + cos*maxD, y: oy + sin*maxD };
+}
+
+/* ---------- TOAST & DIALOGUE ---------- */
+function toast(msg, dur){
+  var el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  toastTimer = dur || 2.6;
+}
+
+function startDialogue(lines, onDone){
+  dlgQueue = lines.slice();
+  dlgCb = onDone || null;
+  state = "DIALOGUE";
+  joyVec.x = 0; joyVec.y = 0; joyVec.active = false;
+  document.getElementById("dialogue-box").classList.add("show");
+  renderDialogueStep();
+}
+
+function renderDialogueStep(){
+  if(dlgQueue.length === 0){
+    document.getElementById("dialogue-box").classList.remove("show");
+    state = "PLAY";
+    if(dlgCb){ var cb = dlgCb; dlgCb = null; cb(); }
+    return;
+  }
+  var cur = dlgQueue[0];
+  document.getElementById("dlg-name").textContent = cur.who || "";
+  document.getElementById("dlg-tag").textContent = cur.tag || "";
+  document.getElementById("dlg-text").textContent = cur.text || "";
+  var act = document.getElementById("dlg-actions");
+  act.innerHTML = "";
+  if(cur.choices && cur.choices.length){
+    cur.choices.forEach(function(ch){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn-sec";
+      b.textContent = ch.label;
+      b.onclick = function(){
+        dlgQueue.shift();
+        if(ch.fn) ch.fn();
+        renderDialogueStep();
+      };
+      act.appendChild(b);
+    });
+  } else {
+    var nb = document.createElement("button");
+    nb.type = "button"; nb.className = "btn-sec";
+    nb.textContent = dlgQueue.length > 1 ? "Tiếp ▸" : "Đóng (E)";
+    nb.onclick = function(){ dlgQueue.shift(); renderDialogueStep(); };
+    act.appendChild(nb);
+  }
+}
+
+/* ---------- NPC RESCUE & MULTI-FLOOR BFS ---------- */
+function claimInfirmarySlot(npc){
+  if(npc.slotIdx >= 0) return infSlots[npc.slotIdx];
+  for(var i=0;i<infSlots.length;i++){
+    if(infSlots[i].takenBy === null){
+      infSlots[i].takenBy = npc.id;
+      npc.slotIdx = i;
+      return infSlots[i];
+    }
+  }
+  // Fallback spread inside Infirmary
+  return { x: (3 + Math.random()*6)*TS, y: (3.8 + Math.random()*2)*TS };
+}
+
+function sendNpcToInfirmary(npc){
+  // Strictly clear locker link!
+  if(npc.lockerId !== null){
+    for(var i=0;i<lockers.length;i++){
+      if(lockers[i].id === npc.lockerId){ lockers[i].occupantId = null; break; }
+    }
+    npc.lockerId = null;
+  }
+  npc.state = "RUN_INFIRMARY";
+  npc.path = [];
+  npc.pathTimer = 0;
+  npc.stuckT = 0;
+  npc.lastPx = npc.x; npc.lastPy = npc.y;
+  claimInfirmarySlot(npc);
+  antiStuckEntity(npc, 7);
+  npc.bubble = "Chạy về Phòng Y Tế! →";
+  npc.bubbleT = 3.0;
+  AudioEng.safe();
+  toast(npc.name + " đang chạy về Phòng Y Tế!");
+}
+
+function pickNextTransitionForFloor(npc, avoidLeft){
+  // Compare distance to Left Stairs, Right Stairs, Elevator (if powerOn)
+  var opts = [];
+  if(!avoidLeft) opts.push({ kind:"stair", tx:STAIR_L.tx, ty:STAIR_L.ty, label: npc.f < 1 ? "Lên cầu thang ▲" : "Xuống cầu thang ▼" });
+  opts.push({ kind:"stair", tx:STAIR_R.tx, ty:STAIR_R.ty, label: npc.f < 1 ? "Lên cầu thang ▲" : "Xuống cầu thang ▼" });
+  if(powerOn) opts.push({ kind:"elev", tx:13, ty:3, label:"Vào thang máy!" });
+
+  var best = null, bestLen = 99999;
+  for(var i=0;i<opts.length;i++){
+    var o = opts[i];
+    var p = findPath(npc.f, npc.x, npc.y, o.tx*TS+16, o.ty*TS+16, true);
+    if(p && p.length < bestLen){
+      bestLen = p.length;
+      best = { path: p, opt: o };
+    }
+  }
+  return best;
+}
+
+function updateNpcAI(npc, dt){
+  if(npc.bubbleT > 0){ npc.bubbleT -= dt; if(npc.bubbleT <= 0) npc.bubble = ""; }
+  if(npc.floorCd > 0) npc.floorCd -= dt;
+
+  if(npc.state === "SAFE"){
+    npc.animT += dt * 1.4;
+    return;
+  }
+  if(npc.state === "HIDDEN" || npc.state === "EXPOSED") return;
+
+  if(npc.state === "FOLLOW"){
+    if(player.hidingLockerId !== null){
+      npc.animT += dt;
+      return;
+    }
+    if(npc.f !== player.f){
+      // Follow through stairs/elevator
+      var tr = pickNextTransitionForFloor(npc, false);
+      if(tr && tr.path.length){
+        var step = tr.path[0];
+        var tx = step.tx*TS+16, ty = step.ty*TS+16;
+        var ang = Math.atan2(ty - npc.y, tx - npc.x);
+        moveAxisSeparated(npc, Math.cos(ang)*58*dt, Math.sin(ang)*58*dt, 6, false);
+        var dr = doorMap[npc.f][step.ty*MW+step.tx];
+        if(dr && !dr.open && !dr.barricaded && !dr.locked) dr.open = true;
+        if(Math.hypot(tx - npc.x, ty - npc.y) < 12 && tr.path.length === 1 && npc.floorCd <= 0){
+          npc.f = player.f; npc.x = player.x + (npc.id%2===0?14:-14); npc.y = player.y; npc.floorCd = 0.8;
+          antiStuckEntity(npc, 7);
+        }
+      } else if(npc.floorCd <= 0){
+        npc.f = player.f; npc.x = player.x; npc.y = player.y; antiStuckEntity(npc, 7);
+      }
+      return;
+    }
+    // Staggered breadcrumb offset behind player
+    var ox = Math.cos(player.angle + Math.PI)*20 + (npc.id%2===0 ? -12 : 12);
+    var oy = Math.sin(player.angle + Math.PI)*20 + (npc.id%2===0 ? 8 : -8);
+    var ddx = (player.x + ox) - npc.x, ddy = (player.y + oy) - npc.y;
+    var dist = Math.hypot(ddx, ddy);
+    if(dist > 14){
+      var spd = Math.min(68, dist * 2.8);
+      moveAxisSeparated(npc, (ddx/dist)*spd*dt, (ddy/dist)*spd*dt, 6, false);
+      npc.facing = ddx >= 0 ? 1 : -1;
+      npc.animT += dt * 7;
+    }
+    return;
+  }
+
+  if(npc.state === "RUN_INFIRMARY"){
+    npc.pathTimer -= dt;
+    if(npc.pathTimer <= 0 || !npc.path || npc.path.length === 0){
+      npc.pathTimer = 0.65;
+      if(npc.f === 1){
+        var slot = claimInfirmarySlot(npc);
+        var pHome = findPath(1, npc.x, npc.y, slot.x, slot.y, true);
+        if(pHome){
+          npc.path = pHome;
+          npc.bubble = "Về Phòng Y Tế! →";
+          npc.bubbleT = 2.0;
+        } else {
+          npc.bubble = "Bị chắn gỗ! Chờ phá...";
+          npc.bubbleT = 2.0;
+          return;
+        }
+      } else {
+        var nextLeg = pickNextTransitionForFloor(npc, false);
+        if(nextLeg){
+          npc.path = nextLeg.path;
+          npc.targetOpt = nextLeg.opt;
+          npc.bubble = nextLeg.opt.label;
+          npc.bubbleT = 2.5;
+        } else {
+          npc.bubble = "Bị chắn gỗ! Chờ phá...";
+          npc.bubbleT = 2.5;
+          return;
+        }
+      }
+    }
+
+    if(npc.path && npc.path.length > 0){
+      var node = npc.path[0];
+      // Auto-open normal unlocked closed door ahead!
+      var doorAhead = doorMap[npc.f][node.ty*MW + node.tx];
+      if(doorAhead && !doorAhead.open && !doorAhead.barricaded && !doorAhead.locked && !doorAhead.wedged){
+        doorAhead.open = true;
+      }
+      var gx = node.tx*TS + 16, gy = node.ty*TS + 16;
+      var rx = gx - npc.x, ry = gy - npc.y;
+      var rdist = Math.hypot(rx, ry);
+      if(rdist < 7){
+        npc.path.shift();
+        if(npc.path.length === 0){
+          if(npc.f === 1){
+            // Arrived inside Phòng Y Tế!
+            var sl = claimInfirmarySlot(npc);
+            npc.x = sl.x; npc.y = sl.y;
+            npc.state = "SAFE";
+            npc.bubble = npc.isBetrayer ? "..." : "An toàn rồi!";
+            npc.bubbleT = 2.8;
+            if(!npc.isBetrayer){
+              rescuedCount++;
+              AudioEng.safe();
+              toast(npc.name + " đã về đến Phòng Y Tế an toàn! (" + rescuedCount + "/20)");
+            } else {
+              betrayerInInf = true;
+              toast(npc.name + " đã vào Phòng Y Tế... cảm giác hơi lạ.");
+            }
+            updateHUD(true);
+            return;
+          } else if(npc.floorCd <= 0 && npc.targetOpt){
+            // Transition floor toward F1!
+            var destF = npc.f < 1 ? npc.f + 1 : npc.f - 1;
+            if(npc.targetOpt.kind === "elev") destF = 1;
+            npc.f = destF;
+            if(npc.targetOpt.kind === "elev"){ npc.x = 13.5*TS; npc.y = 3.5*TS; }
+            else { npc.x = npc.targetOpt.tx*TS+16; npc.y = npc.targetOpt.ty*TS+16; }
+            npc.floorCd = 0.75;
+            npc.path = [];
+            npc.pathTimer = 0.05;
+            antiStuckEntity(npc, 7);
+          }
+        }
+      } else {
+        var rspd = Math.min(82, rdist/Math.max(dt,0.001)); // Brisk running speed!
+        moveAxisSeparated(npc, (rx/rdist)*rspd*dt, (ry/rdist)*rspd*dt, 6, false);
+        npc.facing = rx >= 0 ? 1 : -1;
+        npc.animT += dt * 10;
+        // Dust puff when running
+        if(Math.random() < 0.25 && dustPuffs.length < 40){
+          dustPuffs.push({ f:npc.f, x:npc.x, y:npc.y+9, life:0.35, max:0.35 });
+        }
+      }
+    }
+
+    // Stuck watchdog
+    npc.stuckT += dt;
+    if(npc.stuckT >= 1.5){
+      var mv = Math.hypot(npc.x - npc.lastPx, npc.y - npc.lastPy);
+      if(mv < 4 && npc.state === "RUN_INFIRMARY"){
+        antiStuckEntity(npc, 7);
+        npc.path = [];
+        npc.pathTimer = 0;
+        if(npc.f !== 1){
+          var alt = pickNextTransitionForFloor(npc, true);
+          if(alt){ npc.path = alt.path; npc.targetOpt = alt.opt; }
+        }
+      }
+      npc.lastPx = npc.x; npc.lastPy = npc.y; npc.stuckT = 0;
+    }
+  }
+}
+
+/* ---------- 2-PASS WALL-SAFE SEPARATION ---------- */
+function separateNpcs(){
+  var active = npcs.filter(function(n){ return n.state !== "HIDDEN" && n.state !== "EXPOSED"; });
+  for(var pass=0; pass<2; pass++){
+    for(var i=0; i<active.length; i++){
+      for(var j=i+1; j<active.length; j++){
+        var a = active[i], b = active[j];
+        if(a.f !== b.f) continue;
+        var dx = b.x - a.x, dy = b.y - a.y;
+        var d = Math.hypot(dx, dy);
+        if(d > 0.01 && d < 16){
+          var push = (16 - d) * 0.5;
+          var nx = dx / d, ny = dy / d;
+          moveAxisSeparated(a, -nx*push, -ny*push, 6, false);
+          moveAxisSeparated(b, nx*push, ny*push, 6, false);
+        }
+      }
+    }
+  }
+}
+
+/* né quái */
+var npcAI0=updateNpcAI;
+updateNpcAI=function(n,dt){
+  if(n.state==="RUN_INFIRMARY"){
+    var near=killers.filter(function(k){ return !k.dead && !(k.stunT>0) && k.f===n.f && Math.hypot(k.x-n.x,k.y-n.y)<120; });
+    n.evT=(n.evT||0)-dt;
+    if(near.length){
+      var k=near[0], g=floors[n.f], old=[], kx=Math.floor(k.x/TS), ky=Math.floor(k.y/TS);
+      if(n.evT<=0){
+        n.evT=0.3;
+        for(var y=ky-1;y<=ky+1;y++) for(var x=kx-1;x<=kx+1;x++) if(x>=0&&y>=0&&x<MW&&y<MH){ old.push([y*MW+x,g[y*MW+x]]); g[y*MW+x]=T_WALL; }
+        var end=n.path&&n.path[n.path.length-1];
+        var way=end?findPath(n.f,n.x,n.y,end.tx*TS+16,end.ty*TS+16,true):null;
+        old.forEach(function(o){ g[o[0]]=o[1]; });
+        n.flee=!way||!way.length;
+        if(way&&way.length){ n.path=way; n.pathTimer=0.6; }
+      }
+      if(n.flee){
+        var best=null, bd=0;
+        for(var a=0;a<6.28;a+=0.39){ var px=n.x+Math.cos(a)*28, py=n.y+Math.sin(a)*28, d=Math.hypot(px-k.x,py-k.y);
+          if(d>bd && !isPointBlocked(n.f,px,py,6,false)){ bd=d; best=a; } }
+        if(best!==null) moveAxisSeparated(n,Math.cos(best)*82*dt,Math.sin(best)*82*dt,6,false);
+        n.animT+=dt*10; n.path=[]; return;
+      }
+    } else n.flee=false;
+  }
+  npcAI0(n,dt);
+};
+/* 30 giây định vị (ẩn) + qua cầu thang */
+var uk0=updateKiller;
+updateKiller=function(k,dt){
+  if(k.dead) return;
+  k.rev=(k.rev===undefined?30:k.rev)-dt;
+  if(k.lock>0) k.lock-=dt;
+  if(k.f!==player.f || player.hidingLockerId!==null) k.lock=0;
+  if(k.rev<=0){
+    k.rev=30;
+    var z=zoneOf(k), c=[player].concat(npcs.filter(function(n){return n.state==="RUN_INFIRMARY"&&!n.isBetrayer;}))
+      .filter(function(e){ return z.indexOf(e.f)>=0 && !(e.f===1&&e.x<11.5*TS&&e.y<7.2*TS); });
+    if(c.length){ var e=c[Math.floor(Math.random()*c.length)]; k.hunt={f:e.f,x:e.x,y:e.y,t:25}; k.state="PATROL"; pickPatrolTarget(k); k.patrolT=5; }
+  }
+  if(k.hunt){ k.hunt.t-=dt; if(k.hunt.t<=0 || (k.f===k.hunt.f && Math.hypot(k.x-k.hunt.x,k.y-k.hunt.y)<24)) k.hunt=null; }
+  uk0(k,dt);
+  if(k.state!=="CHASE" && !(k.lock>0) && k.goF!==undefined && k.goF!==k.f && !(k.stunT>0) && (k.floorCd||0)<=0){
+    [STAIR_L,STAIR_R].some(function(st){
+      if(Math.hypot(k.x-st.tx*TS-16,k.y-st.ty*TS-16)>20) return false;
+      k.f+=k.goF>k.f?1:-1; k.floorCd=2; pickPatrolTarget(k); return true;
+    });
+  }
+};
+/* 5 người chống 1 quái */
+var caught0=triggerCaught;
+triggerCaught=function(k){
+  var team=npcs.filter(function(n){return n.state==="FOLLOW"&&n.f===k.f&&!n.isBetrayer;}).length;
+  var other=killers.filter(function(o){return o!==k&&!o.dead;})[0];
+  if(team>=4 && player.hidingLockerId===null && !(other&&other.f===k.f)){
+    k.stunT=25; k.state="PATROL";
+    if(other){ other.hunt={f:k.f,x:k.x,y:k.y,t:45}; other.state="PATROL"; pickPatrolTarget(other); }
+    toast("Cả nhóm đã đánh gục "+k.name+"! Nó đang gọi con còn lại, chạy mau!");
+    return;
+  }
+  caught0(k);
+};
+
+/* bảo vệ, khóa cửa, Trí */
+var guard={f:1,x:9.5*TS,y:4.8*TS};
+var guardFrames=createChibiSprite({hair:"#111827",shirt:"#1e3a8a",pants:"#0f172a",skin:"#d9a878"});
+function lockedRoom(l){ return (l.f===1&&l.tx<12&&l.ty>10) || (l.f===0&&l.tx>15&&l.ty<7); }
+function inRoom(n,l){
+  var R4={"Rìu Cứu Hỏa":"TR","Đèn UV":"TR","Tay Quay Cổng":"TL","Cầu Chì Cổng":"BR","Dầu Bôi Trơn":"BR","Bánh Răng":"BR","Thân Nỏ":"BL","Dây Nỏ":"TL","Lẫy Nỏ":"TR","Vật Liệu Tên #1":"TR"}[n];
+  if(n==="Rìu Cứu Hỏa") return l.tx>15&&l.ty<7;
+  return !R4 || R4===(l.ty<9?"T":"B")+(l.tx<14?"L":"R");
+}
+function setupLocks(){
+  player.storeKey=false;
+  doors.forEach(function(d){ if(d.name==="Cửa Phòng Bảo Vệ"||d.name==="Cửa Kho Cũ"){ d.locked=true; d.open=false; } });
+  items.forEach(function(it){ if(it.name==="Rìu Cứu Hỏa"){ lockers.forEach(function(l){ if(l.loot===it) l.loot=null; }); var a=lockers.filter(function(l){return l.f===0&&lockedRoom(l)&&!l.loot;}); a[Math.floor(Math.random()*a.length)].loot=it; } });
+  items=items.filter(function(i){return i.kind!=="key";});
+  var room=lockers.filter(function(l){return l.f===1&&lockedRoom(l)&&!l.loot;});
+  var key={id:9999,f:1,tx:0,ty:0,x:0,y:0,kind:"key",name:"Chìa Khóa Nhà Kho",taken:true};
+  items.push(key); room[Math.floor(Math.random()*room.length)].loot=key;
+  function move(n,l){ lockers.forEach(function(o){ if(o.id===n.lockerId) o.occupantId=null; }); l.occupantId=n.id; n.lockerId=l.id; n.f=l.f; n.x=l.x; n.y=l.y; }
+  function free(){ var a=lockers.filter(function(l){return !l.deco&&!lockedRoom(l)&&l.occupantId===null&&!/Cầu Dao|Radio/.test(l.name);}); return a[Math.floor(Math.random()*a.length)]; }
+  npcs.forEach(function(n){ var l=lockers.find(function(o){return o.id===n.lockerId;}); if(l&&lockedRoom(l)) move(n,free()); });
+  var tri=npcs.find(function(n){return n.name==="Trí";}), home=lockers.find(function(l){return l.f===2&&l.name==="Tủ lớp 2A";});
+  if(tri&&home){ var o=npcs.find(function(n){return n!==tri&&n.lockerId===home.id;}); if(o) move(o,free()); move(tri,home); }
+}
+function say(who,text,choices){ startDialogue([{who:who,tag:"",text:text,choices:choices}]); }
+function triNear(){ return npcs.find(function(n){return n.name==="Trí"&&n.state==="FOLLOW"&&n.f===player.f;}); }
+function pick(d){
+  if(!d) say("Trí","Đứng sát cửa bị khóa đi rồi gọi mình.");
+  else if(d.name==="Cửa Phòng Bảo Vệ"){ d.locked=false; d.open=true; say("Trí","Cạch! Mở được cửa phòng bảo vệ rồi."); }
+  else say("Trí","Khóa này khó mở lắm, mình không mở được.");
+}
+function nearDoor(){ return doors.find(function(d){ return d.f===player.f && !d.open && d.tiles.some(function(t){return Math.hypot(player.x-t.tx*TS-16,player.y-t.ty*TS-16)<48;}); }); }
+var target0=getInteractTarget;
+getInteractTarget=function(){
+  if(player.hidingLockerId===null && player.f===1 && Math.hypot(player.x-guard.x,player.y-guard.y)<34) return {kind:"guard",label:"Nói: Bác bảo vệ (E)"};
+  var tri=npcs.find(function(n){return n.name==="Trí"&&n.state==="SAFE"&&n.f===player.f&&Math.hypot(player.x-n.x,player.y-n.y)<30;});
+  var r=target0(); if(r) return r;
+  if(tri) return {kind:"tri",obj:tri,label:"Nói: Trí (E)"};
+  var fw=npcs.find(function(n){return n.state==="FOLLOW"&&(n.name==="Trí"||n.isBetrayer)&&n.f===player.f&&Math.hypot(player.x-n.x,player.y-n.y)<34;});
+  return fw?{kind:"npc",obj:fw,label:"Nói: "+fw.name+" (E)"}:r;
+};
+var interact0=doInteract;
+doInteract=function(){
+  if(state!=="PLAY") return interact0();
+  var t=getInteractTarget(); if(!t) return interact0();
+  if(t.kind==="guard") return say("Bác bảo vệ","Chìa khóa nhà kho (B1) ở trong phòng bảo vệ. Phòng bị khóa mà bác lại làm rơi mất chìa. Tìm cậu Trí ấy, nó bẻ khóa được. Nghe đâu nó trốn ở lớp 2A trên T2.");
+  if(t.kind==="tri") return say("Trí","Cần mình đi cùng à?",[{label:"Đi cùng mình",fn:function(){ t.obj.state="FOLLOW"; rescuedCount--; updateHUD(true); }},{label:"Thôi",fn:null}]);
+  if(t.kind==="npc" && t.obj.name==="Trí") return say("Trí","Cần mình mở khóa à?",[{label:"Mở khóa cửa gần đây",fn:function(){ setTimeout(function(){ pick(nearDoor()); },50); }},{label:"Thôi",fn:null}]);
+  if(t.kind==="door" && t.obj.locked){
+    var d=t.obj;
+    if(d.name==="Cửa Kho Cũ" && player.storeKey){ d.locked=false; d.open=true; toast("Đã mở Kho Cũ bằng chìa khóa."); return; }
+    if(triNear() && !(d.isExit&&player.gateKit)) return pick(d);
+    if(!d.isExit){ toast(d.name+" bị khóa. Hỏi bác bảo vệ ở Phòng Y Tế."); return; }
+  }
+  interact0();
+};
+
+/* lục đồ cần thời gian */
+var update0=update;
+update=function(dt){
+  update0(dt);
+  var q=player.search;
+  if(!q || state!=="PLAY") return;
+  if(player.f!==q.f || lives!==q.lives || Math.hypot(player.x-q.x,player.y-q.y)>6){ player.search=null; toast("Đã ngừng lục."); return; }
+  q.t-=dt;
+  if(q.t>0){ toast("🔍 Đang lục "+q.lk.name+"… "+q.t.toFixed(1)+"s"); return; }
+  player.search=null; q.lk.ready=true; doInteract();
+};
+
+/* đồng đội trốn theo: ẩn khi người chơi trong tủ */
+var render0=render;
+render=function(){ var all=npcs; if(player.hidingLockerId!==null) npcs=all.filter(function(n){return n.state!=="FOLLOW";}); try{ render0(); } finally{ npcs=all; } };
+
+/* ---------- KILLER AI ---------- */
+function zoneOf(k){ return k.id===1?[2,3,4]:[0,1]; }
+function pickPatrolTarget(k){
+  var z=zoneOf(k);
+  if(!k.hunt && (z.indexOf(k.wantF)<0 || (k.f===k.wantF && Math.random()<0.2))) k.wantF=z[Math.floor(Math.random()*z.length)];
+  var gf=k.hunt?k.hunt.f:k.wantF, tx, ty;
+  k.goF=gf;
+  if(gf!==k.f){ var st=Math.abs(k.x-STAIR_L.tx*TS)<Math.abs(k.x-STAIR_R.tx*TS)?STAIR_L:STAIR_R; tx=st.tx; ty=st.ty; }
+  else if(k.hunt){ tx=Math.floor(k.hunt.x/TS); ty=Math.floor(k.hunt.y/TS); }
+  else for(var t=0;t<30;t++){ tx=2+Math.floor(Math.random()*(MW-4)); ty=2+Math.floor(Math.random()*(MH-4)); if(!isTileSolidForEntity(k.f,tx,ty,true,false)) break; }
+  k.targetX=tx*TS+16; k.targetY=ty*TS+16;
+  k.path=findPath(k.f,k.x,k.y,k.targetX,k.targetY,false)||[];
+}
+function viewRange(){ return player.flashlightOn ? 210 : 150; }
+function inCone(k,x,y){
+  var a=Math.atan2(y-k.y,x-k.x)-(k.dir||0); a=Math.atan2(Math.sin(a),Math.cos(a));
+  return Math.abs(a)<0.95 && Math.hypot(x-k.x,y-k.y)<=viewRange() && clearView(k.f,k.x,k.y,x,y);
+}
+function tallAt(f,x,y){ return lockers.some(function(l){ return l.f===f && /shelf|cabinet|locker|crate/.test(l.kind) && Math.abs(l.x-x)<11 && Math.abs(l.y-y)<11; }); }
+function clearView(f,x0,y0,x1,y1){
+  if(!hasLOS(f,x0,y0,x1,y1,9999)) return false;
+  var d=Math.hypot(x1-x0,y1-y0);
+  for(var i=14;i<d-14;i+=6) if(tallAt(f,x0+(x1-x0)*i/d,y0+(y1-y0)*i/d)) return false;
+  return true;
+}
+function viewRay(f,x,y,a,max){
+  var e=castRay(f,x,y,a,max), d=Math.hypot(e.x-x,e.y-y);
+  for(var i=14;i<d;i+=6){ var px=x+Math.cos(a)*i, py=y+Math.sin(a)*i; if(tallAt(f,px,py)) return {x:px,y:py}; }
+  return e;
+}
+function seen(k){
+  var group=[player].concat(npcs.filter(function(n){ return n.state==="FOLLOW" && !n.isBetrayer && n.f===k.f; }));
+  var direct=group.some(function(e){ return inCone(k,e.x,e.y); });
+  var open=group.some(function(e){ return clearView(k.f,k.x,k.y,e.x,e.y); });
+  if(direct) k.lock=3; else if(!open) k.lock=0;
+  var ok=direct || (k.lock>0 && open);
+  if(ok) k.dir=Math.atan2(player.y-k.y,player.x-k.x);
+  return ok;
+}
+function npcSeen(k,n){
+  if(inCone(k,n.x,n.y)) n["seen"+k.id]=elapsedTime;
+  return elapsedTime-n["seen"+k.id]<3 && clearView(k.f,k.x,k.y,n.x,n.y);
+}
+function updateKiller(k, dt){
+  var ox=k.x, oy=k.y, of=k.f;
+  moveKiller(k,dt);
+  if(k.dead) return;
+  if(k.f===of && Math.hypot(k.x-ox,k.y-oy)>0.05) k.dir=Math.atan2(k.y-oy,k.x-ox);
+  if(k.stunT>0) return;
+  for(var i=npcs.length-1;i>=0;i--){ var n=npcs[i];
+    if(n.state==="RUN_INFIRMARY" && !n.isBetrayer && n.name!=="Trí" && n.f===k.f && !(n.f===1&&n.x<11.5*TS&&n.y<7.2*TS) && Math.hypot(n.x-k.x,n.y-k.y)<18 && inCone(k,n.x,n.y)){
+      npcs.splice(i,1); toast("💀 "+n.name+" đã bị "+k.name+" bắt và chết!"); AudioEng.jumpscare(false);
+    }
+  }
+}
+function moveKiller(k, dt){
+  if(k.dead) return;
+  if(k.sniffCd>0) k.sniffCd-=dt;
+  if(player.hidingLockerId===null){ k.sniff=0; k.catchT=0; }
+  else if(k.f===player.f && !(k.stunT>0) && invulnTimer<=0){
+    var hd=Math.hypot(player.x-k.x,player.y-k.y);
+    if(k.sniff>0){
+      k.sniff-=dt; k.catchT=player.holdingBreath?0:k.catchT+dt;
+      if(k.catchT>0.9){ k.sniff=0; player.hidingLockerId=null; triggerCaught(k); }
+      else if(k.sniff<=0){ k.sniffCd=14; k.state="PATROL"; pickPatrolTarget(k); }
+      return;
+    }
+    if(!(k.sniffCd>0) && hd<170){
+      if(hd<44){ k.sniff=3; k.catchT=0; toast(k.name+" đang đứng trước tủ! GIỮ NÍN THỞ!"); return; }
+      var v=k.patrolSpeed*dt; moveAxisSeparated(k,(player.x-k.x)/hd*v,(player.y-k.y)/hd*v,8,true); k.animT+=dt*4.5; return;
+    }
+  }
+  var run=npcs.filter(function(n){ return n.state==="RUN_INFIRMARY" && !n.isBetrayer && n.f===k.f && npcSeen(k,n) && !(n.f===1 && n.x<11.5*TS && n.y<7.2*TS); })[0];
+  if(run && !(k.lock>0) && !(k.stunT>0)){
+    k.chaseNpc=(k.chaseNpc||0)-dt;
+    if(k.chaseNpc<=0 || !k.path || !k.path.length){ k.chaseNpc=0.4; k.path=findPath(k.f,k.x,k.y,run.x,run.y,false)||[]; }
+    k.state="SEARCH"; k.searchT=2;
+    var p=k.path[0];
+    if(p){ var ax=p.tx*TS+16-k.x, ay=p.ty*TS+16-k.y, ad=Math.hypot(ax,ay);
+      if(ad<8) k.path.shift();
+      else { var v=Math.min(k.chaseSpeed*dt,ad); moveAxisSeparated(k,ax/ad*v,ay/ad*v,8,true); k.facing=ax>=0?1:-1; k.animT+=dt*7.5; } }
+    if(k.f===player.f && player.hidingLockerId===null && invulnTimer<=0 && !(player.f===1&&player.x<11.5*TS&&player.y<7.2*TS) && Math.hypot(player.x-k.x,player.y-k.y)<18 && inCone(k,player.x,player.y)) triggerCaught(k);
+    return;
+  }
+  if(k.floorCd > 0) k.floorCd -= dt;
+  if(k.stunT > 0){
+    k.stunT -= dt;
+    k.state = "STUNNED";
+    return;
+  }
+
+  var sameFloor = (k.f === player.f);
+  var distP = sameFloor ? Math.hypot(player.x - k.x, player.y - k.y) : 9999;
+  var playerInSanctuary = (player.f === 1 && player.x < 11.5*TS && player.y < 7.2*TS);
+  var canSee = sameFloor && !playerInSanctuary && player.hidingLockerId === null && invulnTimer <= 0 &&
+               seen(k);
+
+  if(canSee){
+    k.state = "CHASE";
+    k.targetX = player.x; k.targetY = player.y;
+    k.searchT = 4.5;
+  } else if(k.state === "CHASE"){
+    k.state = "SEARCH";
+    k.searchT -= dt;
+    if(k.searchT <= 0){ k.state = "PATROL"; pickPatrolTarget(k); }
+  } else if(false && player.stance === 2 && distP < 185 && !playerInSanctuary){
+    // Hear running footsteps!
+    k.state = "SEARCH";
+    k.targetX = player.x; k.targetY = player.y;
+    k.searchT = 3.5;
+    k.path = findPath(k.f, k.x, k.y, player.x, player.y, false) || [];
+  } else if(k.state !== "PATROL"){
+    k.searchT -= dt;
+    if(k.searchT <= 0){ k.state = "PATROL"; pickPatrolTarget(k); }
+  }
+
+  var spd = (k.state === "CHASE") ? k.chaseSpeed : k.patrolSpeed;
+  if(k.state === "CHASE" && sameFloor){
+    var dx = player.x - k.x, dy = player.y - k.y;
+    var dd = Math.hypot(dx, dy) || 1;
+    moveAxisSeparated(k, (dx/dd)*spd*dt, (dy/dd)*spd*dt, 8, true);
+    k.facing = dx >= 0 ? 1 : -1;
+    k.animT += dt * 7.5;
+    // Bang on wedged door if close
+    var dAhead = doorMap[k.f][Math.floor((k.y + (dy/dd)*18)/TS)*MW + Math.floor((k.x + (dx/dd)*18)/TS)];
+    if(dAhead && dAhead.wedged){
+      k.wedgeBreakT += dt;
+      if(k.wedgeBreakT > 1.2){
+        k.wedgeBreakT = 0; dAhead.wedgeHp--;
+        AudioEng.chop();
+        if(dAhead.wedgeHp <= 0){ dAhead.wedged = false; dAhead.open = true; toast(k.name + " đã phá tung nêm gỗ!"); }
+      }
+    }
+  } else {
+    k.patrolT -= dt;
+    if(k.patrolT <= 0 || !k.path || k.path.length === 0){
+      k.patrolT = 4.5 + Math.random()*3;
+      if(k.state === "PATROL") pickPatrolTarget(k);
+    }
+    if(k.path && k.path.length > 0){
+      var n = k.path[0];
+      var gx = n.tx*TS+16, gy = n.ty*TS+16;
+      var rx = gx - k.x, ry = gy - k.y;
+      var rd = Math.hypot(rx, ry);
+      if(rd < 8) k.path.shift();
+      else {
+        moveAxisSeparated(k, (rx/rd)*spd*dt, (ry/rd)*spd*dt, 8, true);
+        k.facing = rx >= 0 ? 1 : -1;
+        k.animT += dt * 4.5;
+      }
+    }
+  }
+
+  // Catch player!
+  if(canSee && distP < 18){
+    triggerCaught(k);
+  }
+}
+
+function triggerCaught(killer){
+  lastKillerName = killer.name;
+  lastKillerType = killer.type;
+  lives--;
+  jumpscareTimer = 1.25;
+  state = "JUMPSCARE";
+  AudioEng.jumpscare(killer.type === "demon");
+  updateHUD(true);
+}
+
+function respawnInfirmary(){
+  player.f = 1;
+  player.x = 6.0*TS;
+  player.y = 5.0*TS;
+  player.hidingLockerId = null;
+  player.holdingBreath = false;
+  player.stamina = 100;
+  player.breath = 100;
+  invulnTimer = 4.0;
+  camX = player.x; camY = player.y;
+
+  // Relocate killers safely to other floors!
+  killers[0].f = 2; killers[0].x = 22*TS; killers[0].y = 9.5*TS; killers[0].state = "PATROL"; killers[0].path = [];
+  killers[1].f = 0; killers[1].x = 6*TS; killers[1].y = 9.5*TS; killers[1].state = "PATROL"; killers[1].path = [];
+
+  killers.forEach(function(k){ if(k.dead) k.f=-1; });
+
+  // Bring active companions beside player
+  for(var i=0;i<npcs.length;i++){
+    if(npcs[i].state === "FOLLOW"){
+      npcs[i].f = 1; npcs[i].x = player.x + (i%2===0?-18:18); npcs[i].y = player.y + 8;
+    }
+  }
+  state = "PLAY";
+  updateHUD(true);
+}
+
+/* ---------- INTERACTION ---------- */
+function getInteractTarget(){
+  var best = null, bestD = 38;
+  // 1. Nurse Minh
+  if(player.f === nurseNpc.f){
+    var dn = Math.hypot(player.x - nurseNpc.x, player.y - nurseNpc.y);
+    if(dn < 42){ best = { kind:"nurse", obj:nurseNpc, label:"Nói chuyện: Y tá Minh (E)" }; bestD = dn; }
+  }
+  // 2. Exit hiding if already inside locker
+  if(player.hidingLockerId !== null){
+    return { kind:"unhide", label:"Ra khỏi tủ (E)" };
+  }
+  // 3. Pickup items
+  for(var i=0;i<items.length;i++){
+    var it = items[i]; if(it.taken || it.f !== player.f) continue;
+    var di = Math.hypot(player.x - it.x, player.y - it.y);
+    if(di < bestD){ best = { kind:"item", obj:it, label:"Nhặt: " + it.name + " (E)" }; bestD = di; }
+  }
+  // 4. Active NPCs (talk/expose)
+  for(var n=0;n<npcs.length;n++){
+    var np = npcs[n];
+    if(np.f !== player.f || np.state === "HIDDEN" || np.state === "SAFE" || np.state === "RUN_INFIRMARY" || np.state === "EXPOSED" || np.state === "FOLLOW" || np.state === "MATE") continue;
+    var dnp = Math.hypot(player.x - np.x, player.y - np.y);
+    if(dnp < 34 && dnp < bestD){ best = { kind:"npc", obj:np, label:"Nói: " + np.name + " (E)" }; bestD = dnp; }
+  }
+  // 5. Doors
+  for(var d=0;d<doors.length;d++){
+    var dr = doors[d]; if(dr.f !== player.f) continue;
+    for(var t=0;t<dr.tiles.length;t++){
+      var dt = dr.tiles[t];
+      var dd = Math.hypot(player.x - (dt.tx*TS+16), player.y - (dt.ty*TS+16));
+      if(dd < 36 && dd < bestD){
+        var lbl = dr.barricaded ? (player.hasAxe ? "Phá gỗ chắn (E)" : "Bị chắn gỗ (Cần Rìu)") :
+                  dr.wedged ? "Gỡ nêm gỗ (E)" :
+                  dr.isExit ? "Cổng Thoát Hiểm (E)" :
+                  (dr.open ? "Đóng cửa (E)" : "Mở cửa (E)");
+        best = { kind:"door", obj:dr, label:lbl }; bestD = dd;
+      }
+    }
+  }
+  // 6. Elevator
+  if(Math.hypot(player.x - 13.5*TS, player.y - 3.2*TS) < 40){
+    best = { kind:"elev", label:"Thang Máy (E)" }; bestD = 30;
+  }
+  // 7. Stairs
+  if(Math.hypot(player.x - (STAIR_L.tx*TS+16), player.y - (STAIR_L.ty*TS+16)) < 32){
+    best = { kind:"stair", label:"Cầu Thang Tây (E)" }; bestD = 26;
+  }
+  if(Math.hypot(player.x - (STAIR_R.tx*TS+16), player.y - (STAIR_R.ty*TS+16)) < 32){
+    best = { kind:"stair", label:"Cầu Thang Đông (E)" }; bestD = 26;
+  }
+  // 8. Lockers / Breaker / Radio
+  for(var l=0;l<lockers.length;l++){
+    var lk = lockers[l]; if(lk.f !== player.f) continue;
+    var dl = Math.hypot(player.x - lk.x, player.y - lk.y);
+    if(dl < 34 && dl < bestD){
+      var lb = lk.name === "Tủ Cầu Dao" ? (powerOn ? "Tủ Cầu Dao (Ổn định)" : "Khởi động lại Cầu Dao (E)") :
+               lk.name === "Máy Radio Cứu Hộ" ? "Phát Tín Hiệu Cứu Hộ (E)" :
+               (lk.occupantId !== null ? "Cứu người trong " + lk.name + " (E)" :
+               (lk.hideable ? "Trốn / Lục " + lk.name + " (E)" : "Lục " + lk.name + " (E)"));
+      best = { kind:"locker", obj:lk, label:lb }; bestD = dl;
+    }
+  }
+  return best;
+}
+
+function doInteract(){
+  if(state === "DIALOGUE"){
+    if(dlgQueue.length && (!dlgQueue[0].choices || !dlgQueue[0].choices.length)){
+      dlgQueue.shift(); renderDialogueStep();
+    }
+    return;
+  }
+  if(state !== "PLAY") return;
+  var tg = getInteractTarget();
+  if(!tg) return;
+
+  if(tg.kind === "unhide"){
+    player.hidingLockerId = null;
+    player.holdingBreath = false;
+    AudioEng.door(true);
+    toast("Bạn bước ra khỏi tủ.");
+    return;
+  }
+
+  if(tg.kind === "nurse"){
+    if(craft()) return;
+    if(!missionAccepted){
+      startDialogue([
+        { who:"Y tá Minh", tag:"Phòng Y Tế • T1", text:"Cậu tỉnh rồi! Đúng 00:13 đêm nay, trường bị cô lập hoàn toàn. Có hai thực thể kinh hoàng đang lang thang khắp 5 tầng: Người Đầu Chó và Quỷ Mặt Đỏ." },
+        { who:"Y tá Minh", tag:"Cảnh báo", text:"Sinh viên còn kẹt trong các tủ đồ từ Tầng Hầm (B1) đến Tầng Thượng (T4). Hãy cứu họ chạy về đây — Phòng Y Tế được ánh sáng bảo vệ!" },
+        { who:"Y tá Minh", tag:"Lưu ý quan trọng", text:"Tầng Hầm (B1) và Tầng Thượng (T4) tối đen hơn hẳn. Nếu gặp kẻ có bóng dị thường hoặc phản ứng dưới Đèn UV (ở Phòng GV T2), đó là Kẻ Phản Bội! Đem theo chiếc Đèn Pin này." }
+      ], function(){
+        missionAccepted = true;
+        player.hasFlashlight = true;
+        player.flashlightOn = true;
+        AudioEng.pickup();
+        toast("Đã nhận Đèn Pin từ Y tá Minh! Bấm F hoặc nút ĐÈN để bật/tắt.");
+        updateInvStrip();
+      });
+    } else {
+      startDialogue([
+        { who:"Y tá Minh", tag:"Cập nhật tình hình", text: "Hiện đã cứu được " + rescuedCount + "/20 sinh viên. Linh kiện cổng: " + player.got.gate + "/5, mảnh nỏ: " + player.got.bow + "/3. " +
+          (powerOn ? "Cầu dao đang ổn định." : "CẦU DAO ĐÃ SẬP! Mau xuống Tầng Hầm (B1) gạt lại!") +
+          (betrayerInInf && !betrayerExposed ? " À... có một học sinh mới về cứ đứng trong góc, bóng họ nhìn lạ lắm." : "") }
+      ]);
+    }
+    return;
+  }
+
+  if(tg.kind === "item"){
+    var it = tg.obj; it.taken = true;
+    AudioEng.pickup();
+    if(it.kind === "axe"){ player.hasAxe = true; toast("Đã nhặt Rìu Cứu Hỏa! Giờ có thể phá gỗ chắn cửa."); }
+    else if(it.kind === "uv"){ player.hasUV = true; toast("Đã nhặt Đèn UV! Bấm U để làm choáng sát nhân & soi Kẻ Phản Bội."); }
+    else if(it.kind === "keycard"){ player.hasKeycard = true; toast("Đã nhặt Thẻ Từ! Thang máy êm hơn và có thể mở Cổng Chính."); }
+    else if(it.kind === "wedge"){ player.wedges++; toast("Đã nhặt Nêm Gỗ! (Hiện có: " + player.wedges + ")"); }
+    else if(it.kind==="key"){ player.storeKey=true; toast("Đã nhặt Chìa Khóa Nhà Kho! Mở Kho Cũ ở B1."); }
+    else if(player.got.hasOwnProperty(it.kind)){ player.got[it.kind]++; toast("Đã nhặt "+it.name+". Đủ bộ thì mang về Y tá Minh để chế tạo."); }
+    else if(it.kind === "sample"){ samplesFound++; toast("Đã thu thập " + it.name + " (" + samplesFound + "/3)!"); }
+    updateInvStrip(); updateHUD(true);
+    return;
+  }
+
+  if(tg.kind === "door"){
+    var dr = tg.obj;
+    if(dr.barricaded){
+      if(player.hasAxe){
+        dr.barricaded = false; dr.open = true;
+        AudioEng.chop();
+        toast("Đã dùng Rìu phá tung gỗ chắn cửa!");
+        // Attract nearby killer slightly
+        if(killers[0].f === player.f){ killers[0].targetX = player.x; killers[0].targetY = player.y; killers[0].state = "SEARCH"; killers[0].searchT = 3; }
+      } else {
+        toast("Cửa bị chắn gỗ! Tìm Rìu Cứu Hỏa ở Kho Cũ (Tầng Hầm B1).");
+      }
+      return;
+    }
+    if(dr.wedged){
+      dr.wedged = false; player.wedges++;
+      AudioEng.click();
+      toast("Đã gỡ Nêm Gỗ (" + player.wedges + ").");
+      updateInvStrip();
+      return;
+    }
+    if(dr.isExit){
+      if(!player.gateKit){
+        toast("Cổng khóa! Tìm đủ 5 linh kiện rồi nhờ Y tá Minh chế Bộ Mở Cổng.");
+      } else {
+        triggerEnding("exit");
+      }
+      return;
+    }
+    if(dr.open){
+      pushEntitiesOutOfDoor(dr);
+      dr.open = false; AudioEng.door(false);
+    } else {
+      dr.open = true; AudioEng.door(true);
+    }
+    return;
+  }
+
+  if(tg.kind === "elev"){
+    openElevatorModal();
+    return;
+  }
+
+  if(tg.kind === "stair"){
+    var choices = [];
+    if(player.f < NF - 1) choices.push({ label:"Lên tầng " + FLOOR_SHORT[player.f+1] + " ▲", fn:function(){ changeFloor(player.f+1, player.x, player.y); } });
+    if(player.f > 0) choices.push({ label:"Xuống tầng " + FLOOR_SHORT[player.f-1] + " ▼", fn:function(){ changeFloor(player.f-1, player.x, player.y); } });
+    choices.push({ label:"Ở lại", fn:null });
+    startDialogue([{ who:"Cầu Thang", tag:FLOOR_NAMES[player.f], text:"Bạn muốn đi lên hay xuống?", choices:choices }]);
+    return;
+  }
+
+  if(tg.kind === "locker"){
+    var lk = tg.obj;
+    if(lk.name === "Tủ Cầu Dao"){
+      if(!powerOn){
+        powerOn = true; blackoutTimer = 95;
+        AudioEng.elevDing();
+        toast("Đã bật lại Cầu Dao! Ánh sáng & thang máy đã hoạt động.");
+        updateHUD(true);
+      } else toast("Cầu dao đang hoạt động bình thường.");
+      return;
+    }
+    if(lk.name === "Máy Radio Cứu Hộ"){
+      if(false){
+        radioCalled = true;
+        triggerEnding("radio");
+      } else {
+        toast("Radio đã hỏng. Hãy mở cổng hoặc diệt cả hai sát nhân.");
+      }
+      return;
+    }
+    // Check if an NPC is hiding inside!
+    if(lk.occupantId !== null){
+      lk.searched=true;
+      var foundNpc = null;
+      for(var i=0;i<npcs.length;i++){ if(npcs[i].id === lk.occupantId){ foundNpc = npcs[i]; break; } }
+      if(foundNpc){
+        AudioEng.rummage();
+        if(foundNpc.role === "companion"){
+          startDialogue([{
+            who: foundNpc.name, tag:"Bị kẹt trong " + lk.name,
+            text: "Ơn trời cậu tới rồi! Cho tôi chạy về Phòng Y Tế hay đi cùng cậu?",
+            choices: [
+              { label:"Chạy về Phòng Y Tế", fn:function(){ sendNpcToInfirmary(foundNpc); } },
+              { label:"Đi cùng mình", fn:function(){
+                lk.occupantId = null; foundNpc.lockerId = null;
+                foundNpc.state = "FOLLOW"; antiStuckEntity(foundNpc, 7);
+                toast(foundNpc.name + " đang đi theo bạn!");
+              }}
+            ]
+          }]);
+        } else {
+          sendNpcToInfirmary(foundNpc);
+        }
+        return;
+      }
+    }
+    // Search item inside
+    if(!lk.searched && !lk.ready){
+      if(!player.search || player.search.lk!==lk){
+        var dur={rug:1,plant:1,sink:1.5,toilet:1.5,desk:2,locker:2,cabinet:2.5,shelf:3,crate:3}[lk.kind]||2;
+        player.search={lk:lk,t:dur,x:player.x,y:player.y,f:player.f,lives:lives};
+      }
+      return;
+    }
+    if(lk.loot){
+      var f=lk.loot; lk.loot=null; lk.searched=true; f.taken=false; f.x=player.x; f.y=player.y;
+      AudioEng.rummage(); toast("Tìm thấy "+f.name+" trong "+lk.name+"! Bấm DÙNG để nhặt."); return;
+    }
+    if(!lk.searched){
+      lk.searched = true;
+      AudioEng.rummage();
+      if(lk.item === "wedge"){
+        lk.item = null; player.wedges++;
+        toast("Tìm thấy Nêm Gỗ trong " + lk.name + "!");
+        updateInvStrip();
+      } else {
+        toast("Không có đồ trong " + lk.name + ".");
+      }
+    }
+    // Hide inside locker!
+    if(lk.hideable){
+      player.hidingLockerId = lk.id;
+      player.holdingBreath = false;
+      player.flashlightOn = false;
+      AudioEng.door(false);
+      toast("Đã trốn vào " + lk.name + ". Giữ nút NÍN để im lặng!");
+    }
+    return;
+  }
+
+  if(tg.kind === "npc"){
+    var np = tg.obj;
+    if(np.isBetrayer && player.hasUV){
+      startDialogue([{ who:np.name, tag:"Nghi vấn", text:"Hắn nhìn rất căng thẳng. Bạn muốn chiếu UV kiểm tra?", choices:[
+        { label:"Soi UV!", fn:function(){ useUV(); } },
+        { label:"Bỏ qua", fn:null }
+      ]}]);
+    } else {
+      startDialogue([{ who:np.name, tag:"Đồng hành", text:"Cảm ơn cậu đã cứu mình! Mình luôn đi sát phía sau cậu." }]);
+    }
+  }
+}
+
+function craft(){
+  var made=[];
+  if(!missionAccepted) return false;
+  if(!player.gateKit && player.got.gate>=5){ player.gateKit=true; made.push("Bộ Mở Cổng"); }
+  if(!player.hasBow && player.got.bow>=3){ player.hasBow=true; made.push("Nỏ"); }
+  if(!player.arrows && player.got.arrow>=2){ player.arrows=2; player.got.arrow=0; made.push("2 Mũi Tên"); }
+  if(!made.length) return false;
+  toast("Y tá Minh đã giúp chế tạo: "+made.join(", ")); updateInvStrip(); updateHUD(true); return true;
+}
+function shoot(){
+  if(state!=="PLAY") return;
+  if(!player.hasBow || !player.arrows){ toast("Cần chế tạo Nỏ và Mũi Tên trước!"); return; }
+  if(player.hidingLockerId!==null){ toast("Ra khỏi tủ mới bắn được!"); return; }
+  var t=killers.filter(function(k){ return !k.dead && k.f===player.f && hasLOS(k.f,player.x,player.y,k.x,k.y,220); })[0];
+  if(!t){ toast("Chưa có sát nhân trong tầm bắn."); return; }
+  player.arrows--; t.dead=true; t.f=-1; toast("Đã hạ gục "+t.name+"!"); updateInvStrip();
+  if(killers.every(function(k){return k.dead;})) triggerEnding("kill");
+}
+document.getElementById("btn-shoot").addEventListener("click",shoot);
+window.addEventListener("keydown",function(e){ if(e.key.toLowerCase()==="g" && !e.repeat) shoot(); });
+
+function useWedge(){
+  if(state !== "PLAY") return;
+  if(player.wedges <= 0){ toast("Hết Nêm Gỗ!"); return; }
+  for(var d=0;d<doors.length;d++){
+    var dr = doors[d]; if(dr.f !== player.f || dr.barricaded || dr.isExit || dr.sanctuary || dr.wedged) continue;
+    for(var t=0;t<dr.tiles.length;t++){
+      var dt = dr.tiles[t];
+      if(Math.hypot(player.x - (dt.tx*TS+16), player.y - (dt.ty*TS+16)) < 38){
+        pushEntitiesOutOfDoor(dr);
+        dr.open = false; dr.wedged = true; dr.wedgeHp = 3;
+        player.wedges--;
+        AudioEng.click();
+        toast("Đã chêm Nêm Gỗ khóa cửa! Sát nhân phải phá mới qua được.");
+        updateInvStrip();
+        return;
+      }
+    }
+  }
+  toast("Hãy đứng sát một cánh cửa thường để chêm Nêm Gỗ.");
+}
+
+function useUV(){
+  if(state !== "PLAY" || !player.hasUV) return;
+  if(player.uvCd > 0){ toast("Đèn UV đang hồi pin (" + Math.ceil(player.uvCd) + "s)"); return; }
+  player.uvCd = 45;
+  uvPulseTimer = 0.7;
+  AudioEng.uv();
+
+  var hitAnything = false;
+  // Stun nearby killers in LOS
+  for(var i=0;i<killers.length;i++){
+    var k = killers[i];
+    if(k.f === player.f && Math.hypot(k.x - player.x, k.y - player.y) < 150 && hasLOS(player.f, player.x, player.y, k.x, k.y, 150)){
+      k.stunT = 3.5;
+      hitAnything = true;
+      toast("UV đã làm choáng " + k.name + " trong 3.5 giây!");
+    }
+  }
+  // Expose betrayer!
+  for(var j=0;j<npcs.length;j++){
+    var n = npcs[j];
+    if(n.isBetrayer && !betrayerExposed && n.f === player.f && Math.hypot(n.x - player.x, n.y - player.y) < 140){
+      betrayerExposed = true;
+      betrayerInInf = false;
+      n.state = "EXPOSED";
+      hitAnything = true;
+      toast("PHÁT HIỆN KẺ PHẢN BỘI! " + n.name + " đã lộ diện và bị khống chế!");
+    }
+  }
+  if(!hitAnything) toast("Đã quét tia UV! Không có quái vật hay kẻ phản bội trong tầm.");
+}
+
+function changeFloor(destF, nx, ny){
+  if(destF < 0 || destF >= NF) return;
+  player.f = destF;
+  if(nx !== undefined) player.x = nx;
+  if(ny !== undefined) player.y = ny;
+  antiStuckEntity(player, 7);
+  camX = player.x; camY = player.y;
+  floorFade = 0.55;
+  AudioEng.elevDing();
+  // Move active followers with player
+  for(var i=0;i<npcs.length;i++){
+    if(npcs[i].state === "FOLLOW"){
+      npcs[i].f = destF; npcs[i].x = player.x + (i%2===0?-12:12); npcs[i].y = player.y + 8;
+      antiStuckEntity(npcs[i], 7);
+    }
+  }
+  toast("Đã tới " + FLOOR_NAMES[destF]);
+  updateHUD(true);
+}
+
+/* ---------- ELEVATOR MODAL ---------- */
+function openElevatorModal(){
+  state = "ELEV";
+  joyVec.x = 0; joyVec.y = 0;
+  var box = document.getElementById("elev-btns");
+  var st = document.getElementById("elev-status");
+  box.innerHTML = "";
+  if(!powerOn){
+    st.textContent = "⚡ Mất điện! Hãy xuống Tầng Hầm (B1) bật lại Tủ Cầu Dao.";
+    st.style.color = "#fca5a5";
+  } else {
+    st.textContent = "Chọn tầng muốn tới" + (player.hasKeycard ? " (Thẻ Từ: di chuyển im lặng)" : " (ồn ào — có thể thu hút sát nhân)");
+    st.style.color = "#cbd5e1";
+    for(var f=NF-1; f>=0; f--){
+      (function(fl){
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn-floor" + (fl === player.f ? " cur" : "");
+        b.innerHTML = "<span>" + FLOOR_NAMES[fl] + "</span><span>" + (fl===player.f ? "Đang ở đây" : (fl===0||fl===4 ? "🌑 Rất tối" : "→")) + "</span>";
+        b.onclick = function(){
+          closeElevatorModal();
+          if(fl !== player.f){
+            changeFloor(fl, 13.5*TS, 3.6*TS);
+            if(!player.hasKeycard){
+              // Noisy elevator draws killer if nearby
+              for(var k=0;k<killers.length;k++){
+                if(killers[k].f === fl){ killers[k].state = "SEARCH"; killers[k].targetX = 13.5*TS; killers[k].targetY = 4*TS; killers[k].searchT = 4; }
+              }
+            }
+          }
+        };
+        box.appendChild(b);
+      })(f);
+    }
+  }
+  document.getElementById("elevator-modal").classList.add("show");
+}
+function closeElevatorModal(){
+  document.getElementById("elevator-modal").classList.remove("show");
+  if(state === "ELEV") state = "PLAY";
+}
+document.getElementById("elev-close").onclick = closeElevatorModal;
+
+/* ---------- QUEST MODAL ---------- */
+function openQuestModal(){
+  state = "QUEST";
+  var ul = document.getElementById("quest-list");
+  var itemsTxt = [];
+  if(player.hasFlashlight) itemsTxt.push("🔦 Đèn Pin");
+  if(player.hasAxe) itemsTxt.push("🪓 Rìu Cứu Hỏa");
+  if(player.hasUV) itemsTxt.push("🟣 Đèn UV");
+  if(player.hasKeycard) itemsTxt.push("💳 Thẻ Từ");
+  if(player.wedges > 0) itemsTxt.push("🪵 Nêm Gỗ ×" + player.wedges);
+  document.getElementById("quest-items").textContent = "Đang mang: " + (itemsTxt.length ? itemsTxt.join(" • ") : "Chưa có gì");
+
+  var q = [
+    { done: missionAccepted, txt:"Gặp Y tá Minh tại Phòng Y Tế (T1) để nhận Đèn Pin & nhiệm vụ" },
+    { done: player.hasAxe, txt:"Tìm Rìu Cứu Hỏa ở Kho Cũ (Tầng Hầm B1) để phá gỗ chắn" },
+    { done: player.hasUV, txt:"Tìm Đèn UV ở Phòng Giáo Viên (T2) để làm choáng & soi Kẻ Phản Bội" },
+    { done: player.gateKit, txt:"Cách 1: tìm 5 linh kiện cổng ("+player.got.gate+"/5), nhờ Y tá Minh chế tạo rồi ra Cổng Chính" },
+    { done: player.hasBow, txt:"Cách 2: tìm 3 mảnh nỏ ("+player.got.bow+"/3) và 2 vật liệu tên, nhờ Y tá Minh chế tạo, bắn hạ 2 sát nhân" },
+    { done: rescuedCount>=8, txt:"Cứu sinh viên chạy về Phòng Y Tế (" + rescuedCount + "/20)" },
+    { done: betrayerExposed, txt:"Phát hiện Kẻ Phản Bội bằng Đèn UV hoặc bóng dị thường" },
+    { done: powerOn, txt:"Đảm bảo Cầu Dao (B1) đang bật để dùng đèn & thang máy" }
+  ];
+  ul.innerHTML = "";
+  for(var i=0;i<q.length;i++){
+    var li = document.createElement("li");
+    if(q[i].done) li.className = "done";
+    li.textContent = (q[i].done ? "✓ " : "○ ") + q[i].txt;
+    ul.appendChild(li);
+  }
+  document.getElementById("quest-modal").classList.add("show");
+}
+function closeQuestModal(){
+  document.getElementById("quest-modal").classList.remove("show");
+  if(state === "QUEST") state = "PLAY";
+}
+document.getElementById("quest-close").onclick = closeQuestModal;
+
+/* ---------- ENDINGS ---------- */
+function triggerEnding(via){
+  state = "ENDING";
+  var title="", desc="";
+  if(via !== "kill" && betrayerInInf && !betrayerExposed){
+    title = "KẾT THÚC XẤU: KẺ PHẢN BỘI";
+    desc = "Bạn mở lối thoát nhưng quên kiểm tra người lạ trong Phòng Y Tế. Cửa sắt đóng sầm sau lưng, hai bóng đen cười vang trong màn sương đỏ...";
+  } else if(via === "kill"){
+    title = "KẾT THÚC: DIỆT SÁT NHÂN";
+    desc = "Hai mũi tên, hai kẻ giết người gục xuống. Bạn mở cổng bước ra khi trời vừa sáng.";
+  } else {
+    title = "KẾT THÚC SINH TỒN: THOÁT HIỂM";
+    desc = "Bạn lao ra khỏi Cổng Chính ngay khi tiếng bước chân đuổi tới sát sau lưng. Ngôi trường chìm dần vào bóng tối — câu chuyện vẫn còn dang dở...";
+  }
+  saveBest("dgnd_best", Math.max(loadBest("dgnd_best"), rescuedCount));
+  document.getElementById("end-title").textContent = title;
+  document.getElementById("end-desc").textContent = desc;
+  document.getElementById("end-stats").innerHTML =
+    "<div class='stat-row'><span>Sinh viên cứu được</span><b>" + rescuedCount + "/20</b></div>" +
+    "<div class='stat-row'><span>Mạng còn lại</span><b>" + lives + "/3</b></div>" +
+    "<div class='stat-row'><span>Thời gian</span><b>" + Math.floor(elapsedTime) + " giây</b></div>";
+  document.getElementById("ending-overlay").classList.add("show");
+}
+
+/* ---------- HUD & UI SYNC ---------- */
+var hudCache = {};
+function updateHUD(force){
+  var flStr = FLOOR_NAMES[player.f];
+  if(force || hudCache.fl !== flStr){ document.getElementById("hud-floor").textContent = flStr; hudCache.fl = flStr; }
+  var lv = "♥".repeat(Math.max(0,lives)) + "♡".repeat(Math.max(0,3-lives));
+  if(force || hudCache.lv !== lv){ document.getElementById("hud-lives").textContent = lv; hudCache.lv = lv; }
+  var rs = "👥 " + rescuedCount + "/20";
+  if(force || hudCache.rs !== rs){ document.getElementById("hud-rescued").textContent = rs; hudCache.rs = rs; }
+  var sm = "⚙️ " + player.got.gate + "/5 🏹 " + player.got.bow + "/3 🪶 " + (player.arrows||player.got.arrow);
+  if(force || hudCache.sm !== sm){ document.getElementById("hud-samples").textContent = sm; hudCache.sm = sm; }
+  var pwEl = document.getElementById("hud-power");
+  var pw = powerOn ? "⚡ BẬT" : "⚡ SẬP";
+  if(force || hudCache.pw !== pw){
+    pwEl.textContent = pw;
+    pwEl.className = "chip " + (powerOn ? "chip-ok" : "chip-warn");
+    hudCache.pw = pw;
+  }
+
+  // Action button states
+  var bLight = document.getElementById("btn-light");
+  bLight.classList.toggle("disabled", !player.hasFlashlight);
+  bLight.classList.toggle("active", player.hasFlashlight && player.flashlightOn);
+
+  var bUV = document.getElementById("btn-uv");
+  bUV.classList.toggle("disabled", !player.hasUV || player.uvCd > 0);
+  bUV.classList.toggle("uv-on", uvPulseTimer > 0);
+  document.getElementById("uv-lbl").textContent = player.uvCd > 0 ? Math.ceil(player.uvCd)+"s" : "UV (U)";
+
+  var bWedge = document.getElementById("btn-wedge");
+  bWedge.classList.toggle("disabled", player.wedges <= 0);
+  document.getElementById("wedge-lbl").textContent = "NÊM ×" + player.wedges;
+
+  var bBr = document.getElementById("btn-breath");
+  bBr.classList.toggle("disabled", player.hidingLockerId === null);
+  bBr.classList.toggle("active", player.holdingBreath);
+
+  // Bars
+  document.getElementById("stam-fill").style.width = Math.max(0, Math.min(100, player.stamina)) + "%";
+  document.getElementById("breath-wrap").style.display = (player.hidingLockerId !== null) ? "block" : "none";
+  document.getElementById("breath-fill").style.width = Math.max(0, Math.min(100, player.breath)) + "%";
+}
+
+function updateInvStrip(){
+  var wrap = document.getElementById("inv-strip");
+  var defs = [
+    [player.hasAxe, "🪓 Rìu"],
+    [player.hasUV, "🟣 UV"],
+  ];
+  wrap.innerHTML = "";
+  for(var i=0;i<defs.length;i++){
+    if(!defs[i][0]) continue;
+    var s = document.createElement("span");
+    s.className = "inv-pill have";
+    s.textContent = defs[i][1];
+    wrap.appendChild(s);
+  }
+}
+
+function updateStanceUI(){
+  var btn = document.getElementById("btn-stance");
+  var ic = document.getElementById("st-ic");
+  var lbl = document.getElementById("st-lbl");
+  btn.classList.remove("s-sneak","s-run");
+  if(player.stance === 0){ ic.textContent = "🚶"; lbl.textContent = "ĐI"; }
+  else if(player.stance === 1){ ic.textContent = "🤫"; lbl.textContent = "LÉN"; btn.classList.add("s-sneak"); }
+  else { ic.textContent = "🏃"; lbl.textContent = "CHẠY"; btn.classList.add("s-run"); }
+}
+
+function cycleStance(){
+  player.stance = (player.stance + 1) % 3;
+  updateStanceUI();
+  AudioEng.click();
+}
+
+/* ---------- INPUTS ---------- */
+window.addEventListener("keydown", function(e){
+  var k = e.key.toLowerCase();
+  keys[k] = true;
+  if(k === "escape"){
+    if(state === "ELEV") closeElevatorModal();
+    else if(state === "QUEST") closeQuestModal();
+    else if(state === "DIALOGUE"){ dlgQueue.shift(); renderDialogueStep(); }
+    return;
+  }
+  if(state === "PLAY" || state === "DIALOGUE"){
+    if(k === "e" || k === "enter" || k === " "){ e.preventDefault(); doInteract(); }
+  }
+  if(state === "PLAY"){
+    if(k === "f"){ toggleFlashlight(); }
+    else if(k === "c" || k === "v" || k === "shift"){ cycleStance(); }
+    else if(k === "u"){ useUV(); }
+    else if(k === "b"){ useWedge(); }
+    else if(k === "q"){ openQuestModal(); }
+    else if(k === "h" && player.hidingLockerId !== null){ player.holdingBreath = true; }
+  }
+});
+window.addEventListener("keyup", function(e){
+  var k = e.key.toLowerCase();
+  keys[k] = false;
+  if(k === "h") player.holdingBreath = false;
+});
+
+function toggleFlashlight(){
+  if(!player.hasFlashlight){ toast("Hãy nói chuyện với Y tá Minh để nhận Đèn Pin!"); return; }
+  player.flashlightOn = !player.flashlightOn;
+  AudioEng.click();
+  updateHUD(true);
+}
+
+// Mouse aiming for flashlight on PC
+mainCanvas.addEventListener("pointermove", function(e){
+  if(e.pointerType !== "mouse" || state !== "PLAY") return;
+  var rect = mainCanvas.getBoundingClientRect();
+  var mx = (e.clientX - rect.left) / rect.width * VW;
+  var my = (e.clientY - rect.top) / rect.height * VH;
+  var wx = camX + (mx - VW*0.5) / camZoom;
+  var wy = camY + (my - VH*0.5) / camZoom;
+  player.angle = Math.atan2(wy - player.y, wx - player.x);
+  lastMouseAim = performance.now();
+});
+
+// Circular Analog Joystick
+var joyZone = document.getElementById("joy-zone");
+var joyKnob = document.getElementById("joy-knob");
+var joyMax = 34;
+
+function updateJoy(cx, cy){
+  var rect = joyZone.getBoundingClientRect();
+  var ox = rect.left + rect.width*0.5;
+  var oy = rect.top + rect.height*0.5;
+  var dx = cx - ox, dy = cy - oy;
+  var d = Math.hypot(dx, dy);
+  if(d > joyMax){ dx = dx/d * joyMax; dy = dy/d * joyMax; }
+  joyVec.x = dx / joyMax;
+  joyVec.y = dy / joyMax;
+  joyKnob.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0)";
+}
+joyZone.addEventListener("pointerdown", function(e){
+  e.preventDefault();
+  joyZone.setPointerCapture && joyZone.setPointerCapture(e.pointerId);
+  joyVec.active = true; joyVec.id = e.pointerId;
+  updateJoy(e.clientX, e.clientY);
+});
+joyZone.addEventListener("pointermove", function(e){
+  if(!joyVec.active || e.pointerId !== joyVec.id) return;
+  e.preventDefault();
+  updateJoy(e.clientX, e.clientY);
+});
+function endJoy(e){
+  if(joyVec.id !== null && e.pointerId !== joyVec.id) return;
+  joyVec.active = false; joyVec.id = null; joyVec.x = 0; joyVec.y = 0;
+  joyKnob.style.transform = "translate3d(0,0,0)";
+}
+joyZone.addEventListener("pointerup", endJoy);
+joyZone.addEventListener("pointercancel", endJoy);
+
+// Buttons wiring
+document.getElementById("btn-use").addEventListener("pointerdown", function(e){ e.preventDefault(); doInteract(); });
+document.getElementById("btn-stance").addEventListener("pointerdown", function(e){ e.preventDefault(); cycleStance(); });
+document.getElementById("btn-light").addEventListener("pointerdown", function(e){ e.preventDefault(); toggleFlashlight(); });
+document.getElementById("btn-uv").addEventListener("pointerdown", function(e){ e.preventDefault(); useUV(); });
+document.getElementById("btn-wedge").addEventListener("pointerdown", function(e){ e.preventDefault(); useWedge(); });
+var bBreath = document.getElementById("btn-breath");
+bBreath.addEventListener("pointerdown", function(e){ e.preventDefault(); if(player.hidingLockerId !== null) player.holdingBreath = true; });
+bBreath.addEventListener("pointerup", function(){ player.holdingBreath = false; });
+bBreath.addEventListener("pointercancel", function(){ player.holdingBreath = false; });
+
+document.getElementById("btn-audio").onclick = function(){ AudioEng.toggleMute(); };
+document.getElementById("btn-shake").onclick = function(){
+  shakeMode = shakeMode ? 0 : 1;
+  this.textContent = shakeMode ? "RUNG: NHẸ" : "RUNG: TẮT";
+};
+document.getElementById("btn-quest").onclick = function(){
+  if(state === "PLAY") openQuestModal();
+  else if(state === "QUEST") closeQuestModal();
+};
+document.getElementById("btn-zin").onclick = function(){
+  camZoom = Math.min(1.3, Math.round((camZoom + 0.1)*10)/10);
+  document.getElementById("lbl-zoom").textContent = camZoom.toFixed(1) + "×";
+};
+document.getElementById("btn-zout").onclick = function(){
+  camZoom = Math.max(0.8, Math.round((camZoom - 0.1)*10)/10);
+  document.getElementById("lbl-zoom").textContent = camZoom.toFixed(1) + "×";
+};
+document.getElementById("dismiss-portrait").onclick = function(){
+  document.getElementById("portrait-hint").style.display = "none";
+};
+
+var startTriggered = false;
+function beginGame(e){
+  if(e){ e.preventDefault(); }
+  if(startTriggered) return;
+  startTriggered = true;
+  setTimeout(function(){ startTriggered = false; }, 400);
+  document.getElementById("start-overlay").classList.remove("show");
+  state = "PLAY";
+  AudioEng.unlock();
+  toast("Hãy gặp Y tá Minh (dấu ! vàng) tại Phòng Y Tế để nhận Đèn Pin!");
+}
+var startBtn = document.getElementById("btn-start");
+startBtn.addEventListener("click", beginGame);
+startBtn.addEventListener("touchend", beginGame, { passive: false });
+
+document.getElementById("btn-continue").onclick = function(){
+  document.getElementById("recover-overlay").classList.remove("show");
+  respawnInfirmary();
+};
+function restartAll(){
+  document.getElementById("gameover-overlay").classList.remove("show");
+  document.getElementById("ending-overlay").classList.remove("show");
+  resetGame();
+  state = "PLAY";
+  AudioEng.unlock();
+  toast("Bắt đầu lại! Hãy gặp Y tá Minh.");
+}
+document.getElementById("btn-retry-go").onclick = restartAll;
+document.getElementById("btn-retry-end").onclick = restartAll;
+
+/* ---------- UPDATE LOOP ---------- */
+function update(dt){
+  if(toastTimer > 0){ toastTimer -= dt; if(toastTimer <= 0) document.getElementById("toast").classList.remove("show"); }
+  if(floorFade > 0) floorFade = Math.max(0, floorFade - dt*1.8);
+  if(uvPulseTimer > 0) uvPulseTimer = Math.max(0, uvPulseTimer - dt);
+  if(flashTimer > 0) flashTimer -= dt;
+
+  // Title idle camera preview of bright Phòng Y Tế!
+  if(state === "TITLE"){
+    nurseNpc.animT += dt*1.5;
+    camX = 5.8*TS + Math.sin(performance.now()*0.0007)*12;
+    camY = 4.2*TS;
+    return;
+  }
+
+  if(state === "JUMPSCARE"){
+    jumpscareTimer -= dt;
+    if(jumpscareTimer <= 0){
+      if(lives > 0){
+        state = "RECOVER";
+        document.getElementById("rec-killer").textContent = "Bị bắt bởi: " + lastKillerName;
+        document.getElementById("rec-lives").textContent = "♥".repeat(lives) + "♡".repeat(3-lives);
+        document.getElementById("recover-overlay").classList.add("show");
+      } else {
+        state = "GAMEOVER";
+        document.getElementById("go-killer").textContent = "Hạ gục bởi: " + lastKillerName;
+        document.getElementById("go-stats").innerHTML =
+          "<div class='stat-row'><span>Sinh viên đã cứu</span><b>" + rescuedCount + "/20</b></div>" +
+          "<div class='stat-row'><span>Thời gian sống</span><b>" + Math.floor(elapsedTime) + " giây</b></div>";
+        document.getElementById("gameover-overlay").classList.add("show");
+      }
+    }
+    return;
+  }
+
+  if(state !== "PLAY") return;
+
+  elapsedTime += dt;
+  if(invulnTimer > 0) invulnTimer -= dt;
+  if(player.uvCd > 0) player.uvCd = Math.max(0, player.uvCd - dt);
+
+  // Random Blackout event
+  if(powerOn){
+    blackoutTimer -= dt;
+    if(blackoutTimer <= 0){
+      powerOn = false;
+      toast("⚡ SẬP CẦU DAO! Đèn hành lang tắt & thang máy dừng — xuống B1 gạt lại!");
+      AudioEng.tone(110, 0.55, "sawtooth", 0.22, 34);
+      updateHUD(true);
+    }
+  }
+
+  // Player Movement (balanced horror speeds: SNEAK 1.0, WALK 1.65, RUN 2.25 tiles/sec)
+  var ix = 0, iy = 0;
+  if(player.hidingLockerId === null){
+    if(keys["w"] || keys["arrowup"]) iy -= 1;
+    if(keys["s"] || keys["arrowdown"]) iy += 1;
+    if(keys["a"] || keys["arrowleft"]) ix -= 1;
+    if(keys["d"] || keys["arrowright"]) ix += 1;
+    if(Math.abs(joyVec.x) > 0.08 || Math.abs(joyVec.y) > 0.08){
+      ix = joyVec.x; iy = joyVec.y;
+    }
+    var mag = Math.hypot(ix, iy);
+    if(mag > 1){ ix /= mag; iy /= mag; mag = 1; }
+
+    var effStance = player.stance;
+    if(effStance === 2 && player.stamina < 4){ effStance = 0; }
+    var speedTiles = (effStance === 1) ? 1.0 : (effStance === 2 ? 2.25 : 1.65);
+    var spd = speedTiles * TS;
+
+    if(mag > 0.06){
+      player.moving = true;
+      moveAxisSeparated(player, ix*spd*dt, iy*spd*dt, 7, false);
+      antiStuckEntity(player, 7);
+      if(Math.abs(ix) > 0.1) player.facing = ix >= 0 ? 1 : -1;
+      if(joyVec.active || (mag > 0 && (performance.now() - lastMouseAim > 3500))){
+        player.angle = Math.atan2(iy, ix);
+      }
+      player.animT += dt * (effStance === 2 ? 10 : effStance === 1 ? 4 : 6.5);
+      // Stamina drain when running
+      if(effStance === 2) player.stamina = Math.max(0, player.stamina - 22*dt);
+      else player.stamina = Math.min(100, player.stamina + 14*dt);
+
+      // Step sound
+      AudioEng.stepTimer -= dt;
+      if(AudioEng.stepTimer <= 0){
+        AudioEng.stepTimer = (effStance === 2) ? 0.25 : (effStance === 1 ? 0.56 : 0.39);
+        AudioEng.step(effStance === 2 ? "run" : effStance === 1 ? "sneak" : "walk");
+      }
+    } else {
+      player.moving = false;
+      player.stamina = Math.min(100, player.stamina + 18*dt);
+    }
+  } else {
+    player.moving = false;
+    if(player.holdingBreath){
+      player.breath = Math.max(0, player.breath - 24*dt);
+      if(player.breath <= 0){
+        player.holdingBreath = false;
+        AudioEng.noise(0.2, 600, 1.5, 0.18, true);
+        toast("Hết hơi! Bạn thở dốc thành tiếng!");
+        for(var kk=0;kk<killers.length;kk++){
+          if(killers[kk].f === player.f && Math.hypot(killers[kk].x - player.x, killers[kk].y - player.y) < 160){
+            killers[kk].state = "SEARCH"; killers[kk].targetX = player.x; killers[kk].targetY = player.y; killers[kk].searchT = 3;
+          }
+        }
+      }
+    } else {
+      player.breath = Math.min(100, player.breath + 26*dt);
+    }
+  }
+
+  // Smooth exponential camera follow — NO edge clamp so corners center cleanly!
+  var smooth = 1 - Math.exp(-10 * dt);
+  camX += (player.x - camX) * smooth;
+  camY += (player.y - camY) * smooth;
+
+  // NPCs & Killers
+  nurseNpc.animT += dt * 1.6;
+  for(var i=0;i<npcs.length;i++) updateNpcAI(npcs[i], dt);
+  separateNpcs();
+
+  var threat = 0;
+  for(var k=0;k<killers.length;k++){
+    updateKiller(killers[k], dt);
+    if(killers[k].f === player.f){
+      var d = Math.hypot(killers[k].x - player.x, killers[k].y - player.y);
+      threat = Math.max(threat, Math.max(0, 1 - d / 260));
+    }
+  }
+  AudioEng.updateAmbient(dt, player.f, threat);
+
+  // Dust puffs
+  for(var df=dustPuffs.length-1; df>=0; df--){
+    dustPuffs[df].life -= dt;
+    if(dustPuffs[df].life <= 0) dustPuffs.splice(df, 1);
+  }
+
+  // Context prompt update
+  var tg = getInteractTarget();
+  var pEl = document.getElementById("prompt");
+  var uLbl = document.getElementById("use-lbl");
+  if(tg){
+    pEl.style.display = "block";
+    pEl.textContent = tg.label;
+    uLbl.textContent = "DÙNG!";
+  } else {
+    pEl.style.display = "none";
+    uLbl.textContent = "DÙNG (E)";
+  }
+}
+
+/* ---------- RENDERING ---------- */
+function R(c,x,y,w,h){ ctx.fillStyle=c; ctx.fillRect(x,y,w,h); }
+function O(c,x,y,rx,ry){ ctx.fillStyle=c; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,7); ctx.fill(); }
+function L(c,w,a){ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(a[0],a[1]); for(var i=2;i<a.length;i+=2) ctx.lineTo(a[i],a[i+1]); ctx.stroke(); }
+function drawDeco(k,x,y){
+  if(k==="desk"){ R("#4a2c0f",x+5,y+18,3,11); R("#4a2c0f",x+24,y+18,3,11); R("#a16207",x+2,y+10,28,9); R("#f8fafc",x+8,y+12,8,5); R("#1d4ed8",x+19,y+12,6,4); }
+  else if(k==="plant"){ R("#c2410c",x+10,y+20,12,10); R("#ea580c",x+8,y+18,16,3); O("#15803d",x+11,y+12,5,8); O("#22c55e",x+21,y+12,5,8); O("#16a34a",x+16,y+8,5,9); }
+  else if(k==="toilet"){ R("#cbd5e1",x+8,y+3,16,10); O("#f8fafc",x+16,y+20,9,10); O("#38bdf8",x+16,y+21,5,6); R("#64748b",x+19,y+5,3,2); }
+  else if(k==="sink"){ R("#7dd3fc",x+9,y+1,14,11); R("#f1f5f9",x+4,y+16,24,11); O("#64748b",x+16,y+21,8,4); L("#94a3b8",2,[x+16,y+19,x+16,y+13,x+20,y+13]); }
+  else if(k==="rug"){ R("#7f1d1d",x+2,y+7,28,19); R("#d97706",x+5,y+10,22,13); R("#7f1d1d",x+8,y+13,16,7); for(var i=3;i<30;i+=4){ R("#fde68a",x+i,y+4,1,3); R("#fde68a",x+i,y+26,1,3); } }
+  else { R("#451a03",x+3,y+2,26,28); var c=["#dc2626","#2563eb","#16a34a","#eab308"]; for(var r=0;r<3;r++) for(var b=0;b<6;b++) R(c[(r+b)%4],x+5+b*4,y+4+r*9,3,7); }
+}
+function drawOpened(k,x,y){
+  if(k==="locker"||k==="cabinet"){ R("#020617",x+7,y+4,18,25); R("#94a3b8",x,y+3,7,27); }
+  else if(k==="rug"){ R("#1f2937",x+3,y+8,14,17); ctx.fillStyle="#fbbf24"; ctx.beginPath(); ctx.moveTo(x+30,y+7); ctx.lineTo(x+14,y+7); ctx.lineTo(x+30,y+26); ctx.fill(); }
+  else if(k==="desk"){ R("#d97706",x+7,y+20,18,9); R("#020617",x+9,y+21,14,4); R("#f8fafc",x+1,y+27,6,4); }
+  else if(k==="plant"){ O("#5c3a1e",x+25,y+28,7,3); O("#5c3a1e",x+6,y+29,5,2); }
+  else if(k==="toilet"){ R("#e2e8f0",x+7,y-3,18,6); R("#020617",x+10,y+5,12,4); }
+  else if(k==="sink"){ R("#020617",x+9,y+22,14,8); R("#cbd5e1",x+2,y+22,6,9); }
+  else if(k==="shelf"){ R("#451a03",x+5,y+13,22,7); R("#dc2626",x+2,y+29,8,3); R("#2563eb",x+17,y+30,9,3); }
+  else { R("#020617",x+6,y+8,20,6); R("#a16207",x+2,y+1,22,5); }
+  L("#22c55e",2.5,[x+22,y+3,x+25,y+7,x+31,y-2]);
+}
+function drawPart(n,x,y){
+  if(n==="Tay Quay Cổng"){ L("#94a3b8",3,[x-8,y+6,x-2,y+6,x+2,y-6,x+8,y-6]); O("#dc2626",x+8,y-6,3,3); }
+  else if(n==="Cầu Chì Cổng"){ R("#e2e8f0",x-8,y-3,16,7); R("#b45309",x-9,y-4,4,9); R("#b45309",x+5,y-4,4,9); }
+  else if(n==="Dầu Bôi Trơn"){ R("#16a34a",x-6,y-3,11,11); L("#cbd5e1",2,[x+3,y-3,x+10,y-9]); }
+  else if(n==="Bánh Răng"){ for(var i=0;i<8;i++) R("#eab308",x+Math.cos(i*0.785)*7-2,y+Math.sin(i*0.785)*7-2,4,4); O("#eab308",x,y,6,6); O("#1f2937",x,y,2,2); }
+  else if(n==="Kìm Cắt Xích"){ L("#dc2626",3,[x-7,y+9,x+1,y-1]); L("#dc2626",3,[x+7,y+9,x-1,y-1]); L("#cbd5e1",2,[x-1,y-1,x+4,y-9]); L("#cbd5e1",2,[x+1,y-1,x-4,y-9]); }
+  else if(n==="Chìa Khóa Nhà Kho"){ O("#facc15",x-5,y,5,5); O("#1f2937",x-5,y,2,2); R("#facc15",x-1,y-1,11,3); R("#facc15",x+7,y+2,3,4); }
+  else if(n==="Thân Nỏ"){ R("#92400e",x-2,y-8,5,17); L("#d97706",3,[x-9,y-1,x,y-7,x+9,y-1]); }
+  else if(n==="Dây Nỏ"){ ctx.strokeStyle="#f8fafc"; ctx.lineWidth=1.5; for(var r=3;r<9;r+=2.5){ ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.stroke(); } }
+  else if(n==="Lẫy Nỏ"){ R("#64748b",x-7,y-5,14,5); L("#cbd5e1",3,[x,y,x-1,y+6,x+4,y+8]); }
+  else { L("#a16207",2,[x-8,y+8,x+6,y-6]); L("#e2e8f0",3,[x+3,y-8,x+8,y-8,x+8,y-3]); L("#ef4444",2,[x-10,y+4,x-6,y+6,x-4,y+10]); }
+}
+function render(){
+  if(state === "JUMPSCARE"){
+    renderJumpscare();
+    return;
+  }
+
+  var f = player.f;
+  ctx.fillStyle = (f===4) ? "#0b1020" : "#070910";
+  ctx.fillRect(0, 0, VW, VH);
+
+  ctx.save();
+  // Optional micro shake only if player toggled RUNG: NHẸ
+  var sx = 0, sy = 0;
+  if(shakeMode === 1 && state === "PLAY"){
+    for(var sk=0;sk<killers.length;sk++){
+      if(killers[sk].f === f && killers[sk].state === "CHASE"){
+        sx = (Math.random()-0.5)*1.4; sy = (Math.random()-0.5)*1.4;
+      }
+    }
+  }
+  ctx.translate(VW*0.5 + sx, VH*0.5 + sy);
+  ctx.scale(camZoom, camZoom);
+  ctx.translate(-camX, -camY);
+
+  // 1. Baked Floor & Walls (1 drawImage!)
+  ctx.drawImage(floorStatic[f], 0, 0);
+
+  // 2. Doors (unified double/single, clear open hinge, barricade/wedge visuals)
+  for(var d=0; d<doors.length; d++){
+    var dr = doors[d]; if(dr.f !== f) continue;
+    for(var t=0; t<dr.tiles.length; t++){
+      var dt = dr.tiles[t];
+      var px = dt.tx*TS, py = dt.ty*TS;
+      if(dr.open){
+        ctx.fillStyle = "#5b3b24";
+        if(dr.horiz) ctx.fillRect(px + (t===0?2:TS-6), py+2, 4, TS-4);
+        else ctx.fillRect(px+2, py + (t===0?2:TS-6), TS-4, 4);
+      } else {
+        ctx.fillStyle = dr.isExit ? "#065f46" : (dr.sanctuary ? "#0284c7" : "#713f12");
+        if(dr.horiz) ctx.fillRect(px, py+10, TS, 12);
+        else ctx.fillRect(px+10, py, 12, TS);
+        ctx.fillStyle = "rgba(255,255,255,0.22)";
+        if(dr.horiz) ctx.fillRect(px+2, py+11, TS-4, 2);
+        if(dr.barricaded){
+          ctx.fillStyle = "#a16207"; ctx.fillRect(px-1, py+4, TS+2, 5); ctx.fillRect(px+1, py+19, TS-2, 5);
+          ctx.fillStyle = "#451a03"; ctx.fillRect(px+2, py+6, 2, 2); ctx.fillRect(px+TS-4, py+21, 2, 2);
+        }
+        if(dr.wedged){
+          ctx.fillStyle = "#fde047"; ctx.fillRect(px+10, py+12, 12, 6);
+        }
+      }
+    }
+  }
+
+  // 3. Interactive Lockers & Cabinets with crisp rim highlight
+  for(var l=0; l<lockers.length; l++){
+    var lk = lockers[l]; if(lk.f !== f) continue;
+    var lx = lk.tx*TS, ly = lk.ty*TS;
+    if(lk.name === "Tủ Cầu Dao"){
+      ctx.fillStyle = powerOn ? "#334155" : "#450a0a";
+      ctx.fillRect(lx+4, ly+2, TS-8, TS-4);
+      ctx.fillStyle = powerOn ? "#22c55e" : "#ef4444";
+      ctx.fillRect(lx+10, ly+8, 12, 6);
+      ctx.fillStyle = "#cbd5e1"; ctx.fillRect(lx+14, ly+17, 4, 8);
+    } else if(lk.name === "Máy Radio Cứu Hộ"){
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(lx+3, ly+5, TS-6, TS-8);
+      ctx.fillStyle = "#f59e0b"; ctx.fillRect(lx+7, ly+10, 10, 6);
+      ctx.fillStyle = (Math.floor(performance.now()/400)%2===0) ? "#22c55e" : "#14532d";
+      ctx.fillRect(lx+20, ly+11, 5, 4);
+      ctx.fillStyle = "#94a3b8"; ctx.fillRect(lx+22, ly-6, 2, 12);
+    } else if(lk.kind === "locker"){
+      ctx.fillStyle = "#334155"; ctx.fillRect(lx+5, ly+2, TS-10, TS-3);
+      ctx.fillStyle = "#64748b"; ctx.fillRect(lx+6, ly+3, TS-12, 22);
+      ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(lx+6, ly+3, TS-12, 2);
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(lx+9, ly+7, 14, 2); ctx.fillRect(lx+9, ly+11, 14, 2);
+      ctx.fillStyle = "#fbbf24"; ctx.fillRect(lx+21, ly+17, 2, 3);
+      if(lk.occupantId !== null && (Math.floor(performance.now()/550)%2===0)){
+        ctx.fillStyle = "rgba(56,189,248,0.85)"; ctx.fillRect(lx+14, ly-3, 4, 4);
+      }
+    } else if(lk.deco || lk.kind === "desk"){
+      drawDeco(lk.kind,lx,ly);
+    } else if(lk.kind === "crate"){
+      ctx.fillStyle = "#713f12"; ctx.fillRect(lx+4, ly+6, TS-8, TS-8);
+      ctx.fillStyle = "#a16207"; ctx.fillRect(lx+6, ly+8, TS-12, TS-12);
+      ctx.fillStyle = "#451a03"; ctx.fillRect(lx+4, ly+15, TS-8, 2);
+    } else {
+      ctx.fillStyle = "#475569"; ctx.fillRect(lx+4, ly+4, TS-8, TS-6);
+      ctx.fillStyle = "#94a3b8"; ctx.fillRect(lx+5, ly+5, TS-10, 4);
+      ctx.fillStyle = "#cbd5e1"; ctx.fillRect(lx+11, ly+14, 10, 2);
+    }
+  }
+
+  lockers.forEach(function(l){ if(l.f===f && l.searched) drawOpened(l.kind, l.tx*TS, l.ty*TS); });
+
+  // 4. World Pickup Items (bob gently!)
+  var bobI = Math.sin(performance.now()*0.005)*2;
+  for(var i=0;i<items.length;i++){
+    var it = items[i]; if(it.taken || it.f !== f) continue;
+    ctx.fillStyle = "rgba(250,204,21,0.22)";
+    ctx.beginPath(); ctx.arc(it.x, it.y, 11, 0, Math.PI*2); ctx.fill();
+    if(it.kind==="gate"||it.kind==="bow"||it.kind==="arrow"||it.kind==="key"){ drawPart(it.name,it.x,it.y+bobI); }
+    else if(false){ ctx.font="18px sans-serif"; ctx.textAlign="center"; ctx.fillText(it.kind==="gate"?"⚙️":it.kind==="bow"?"🏹":"🪶", it.x, it.y+6); }
+    else if(it.kind === "axe"){
+      ctx.fillStyle = "#78350f"; ctx.fillRect(it.x-6, it.y-1+bobI, 12, 3);
+      ctx.fillStyle = "#dc2626"; ctx.fillRect(it.x+3, it.y-5+bobI, 6, 8);
+    } else if(it.kind === "uv"){
+      ctx.fillStyle = "#1e1b4b"; ctx.fillRect(it.x-5, it.y-3+bobI, 10, 6);
+      ctx.fillStyle = "#c084fc"; ctx.fillRect(it.x+4, it.y-2+bobI, 3, 4);
+    } else if(it.kind === "sample"){
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(it.x-5, it.y-5+bobI, 10, 10);
+      ctx.fillStyle = "#e0f2fe"; ctx.fillRect(it.x-2, it.y-3+bobI, 4, 4);
+    } else if(it.kind === "keycard"){
+      ctx.fillStyle = "#facc15"; ctx.fillRect(it.x-6, it.y-4+bobI, 12, 8);
+      ctx.fillStyle = "#1e293b"; ctx.fillRect(it.x-6, it.y-1+bobI, 12, 2);
+    } else {
+      ctx.fillStyle = "#b45309"; ctx.fillRect(it.x-6, it.y-3+bobI, 12, 6);
+    }
+  }
+
+  // 5. Dust puffs under running students
+  for(var dp=0; dp<dustPuffs.length; dp++){
+    var puf = dustPuffs[dp]; if(puf.f !== f) continue;
+    ctx.fillStyle = "rgba(226,232,240," + ((puf.life/puf.max)*0.45).toFixed(2) + ")";
+    ctx.fillRect(puf.x-2, puf.y-2, 4, 4);
+  }
+
+  // 6. Depth-sorted Entities (Nurse, NPCs, Player, Killers)
+  var drawList = [];
+  if(nurseNpc.f === f) drawList.push({ y: nurseNpc.y, type:"nurse", obj:nurseNpc });
+  for(var n=0; n<npcs.length; n++){
+    var np = npcs[n];
+    if(np.f === f && np.state !== "HIDDEN" && np.state !== "EXPOSED") drawList.push({ y:np.y, type:"npc", obj:np });
+  }
+  if(player.hidingLockerId === null) drawList.push({ y:player.y, type:"player", obj:player });
+  for(var k=0; k<killers.length; k++){
+    if(killers[k].f === f) drawList.push({ y:killers[k].y, type:"killer", obj:killers[k] });
+  }
+  drawList.sort(function(a,b){ return a.y - b.y; });
+
+  for(var idx=0; idx<drawList.length; idx++){
+    var e = drawList[idx];
+    if(e.type === "player"){
+      var pl = e.obj;
+      if(invulnTimer > 0 && Math.floor(performance.now()/120)%2===0) ctx.globalAlpha = 0.55;
+      ctx.fillStyle = "rgba(0,0,0,0.32)";
+      ctx.beginPath(); ctx.ellipse(pl.x, pl.y+10, 8, 4, 0, 0, Math.PI*2); ctx.fill();
+      var pfr = playerFrames[(Math.floor(pl.animT)%2)];
+      ctx.save(); ctx.translate(pl.x, pl.y); ctx.scale(pl.facing, 1);
+      ctx.drawImage(pfr, -12, -17);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    } else if(e.type === "nurse"){
+      var nr = e.obj;
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath(); ctx.ellipse(nr.x, nr.y+10, 8, 4, 0, 0, Math.PI*2); ctx.fill();
+      ctx.drawImage(nr.sprites[Math.floor(nr.animT)%2], nr.x-12, nr.y-17);
+      if(!missionAccepted){
+        var pulse = Math.sin(performance.now()*0.008)*2;
+        ctx.fillStyle = "#facc15";
+        ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("!", nr.x, nr.y - 22 + pulse);
+      }
+    } else if(e.type === "npc"){
+      var np2 = e.obj;
+      // Betrayer abnormal shadow clue!
+      ctx.fillStyle = (np2.shadowWeird && (player.flashlightOn || uvPulseTimer>0)) ? "rgba(185,28,28,0.55)" : "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(np2.x + (np2.shadowWeird ? 5 : 0), np2.y+10, np2.shadowWeird ? 11 : 8, 4, np2.shadowWeird ? -0.3 : 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.save(); ctx.translate(np2.x, np2.y);
+      if(np2.state === "RUN_INFIRMARY") ctx.rotate(np2.facing * 0.12);
+      ctx.scale(np2.facing, 1);
+      ctx.drawImage(np2.sprites[Math.floor(np2.animT)%2], -12, -17);
+      ctx.restore();
+      if(np2.bubble){
+        ctx.font = "bold 8px sans-serif"; ctx.textAlign = "center";
+        var bw = ctx.measureText(np2.bubble).width + 8;
+        ctx.fillStyle = "rgba(15,23,42,0.88)";
+        rRect(ctx, np2.x - bw*0.5, np2.y - 31, bw, 13, 4); ctx.fill();
+        ctx.fillStyle = "#86efac";
+        ctx.fillText(np2.bubble, np2.x, np2.y - 22);
+      }
+    } else if(e.type === "killer"){
+      var kl = e.obj;
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.beginPath(); ctx.ellipse(kl.x, kl.y+12, 12, 5, 0, 0, Math.PI*2); ctx.fill();
+      var baseIdx = (kl.state === "CHASE") ? 2 : 0;
+      var kfr = kl.frames[baseIdx + (Math.floor(kl.animT)%2)];
+      ctx.save(); ctx.translate(kl.x, kl.y); ctx.scale(kl.facing, 1);
+      if(kl.stunT > 0) ctx.globalAlpha = 0.6 + Math.sin(performance.now()*0.03)*0.3;
+      ctx.drawImage(kfr, -kfr.width*0.5, -kfr.height + 16);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+      if(kl.stunT > 0){
+        ctx.fillStyle = "#c084fc"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+        ctx.fillText("CHOÁNG!", kl.x, kl.y - 44);
+      }
+    }
+  }
+
+  // 7. Additive warm flashlight glow + UV flash ring
+  if(player.flashlightOn && player.hidingLockerId === null){
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    var coneHalf = (108 * 0.5) * Math.PI / 180;
+    var fLen = 240;
+    ctx.beginPath(); ctx.moveTo(player.x, player.y);
+    for(var r=0; r<=28; r++){
+      var ra = player.angle - coneHalf + (coneHalf*2)*(r/28);
+      var pt = castRay(f, player.x, player.y, ra, fLen);
+      ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.closePath();
+    var fg = ctx.createRadialGradient(player.x, player.y, 10, player.x, player.y, fLen);
+    fg.addColorStop(0, "rgba(255,244,204,0.20)");
+    fg.addColorStop(1, "rgba(255,232,163,0)");
+    ctx.fillStyle = fg; ctx.fill();
+    ctx.restore();
+  }
+  if(uvPulseTimer > 0){
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    var ur = (1 - uvPulseTimer/0.7) * 155;
+    ctx.strokeStyle = "rgba(192,132,252," + (uvPulseTimer/0.7*0.85).toFixed(2) + ")";
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(player.x, player.y, ur, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.restore(); // End world camera
+
+  // 8. Clean SMOOTH Lighting Overlay (0.5x canvas — ZERO Bayer dots!)
+  var lw = lightCanvas.width, lh = lightCanvas.height;
+  var baseDark = FLOOR_DARK[f];
+  if(!powerOn) baseDark = Math.min(0.88, baseDark + 0.30);
+  lctx.globalCompositeOperation = "source-over";
+  lctx.clearRect(0, 0, lw, lh);
+  lctx.fillStyle = "rgba(6,8,16," + baseDark.toFixed(2) + ")";
+  lctx.fillRect(0, 0, lw, lh);
+
+  lctx.globalCompositeOperation = "destination-out";
+  function w2lX(wx){ return ((wx - camX)*camZoom + VW*0.5) * 0.5; }
+  function w2lY(wy){ return ((wy - camY)*camZoom + VH*0.5) * 0.5; }
+  function punchGlow(wx, wy, rad){
+    var gx = w2lX(wx), gy = w2lY(wy), gr = rad * camZoom * 0.5;
+    var rg = lctx.createRadialGradient(gx, gy, gr*0.18, gx, gy, gr);
+    rg.addColorStop(0, "rgba(0,0,0,1)");
+    rg.addColorStop(1, "rgba(0,0,0,0)");
+    lctx.fillStyle = rg;
+    lctx.beginPath(); lctx.arc(gx, gy, gr, 0, Math.PI*2); lctx.fill();
+  }
+
+  // Player wide visibility halo
+  punchGlow(player.x, player.y, (f===0||f===4) ? 112 : 168);
+
+  // Flashlight 2D raycast cutout
+  if(player.flashlightOn && player.hidingLockerId === null){
+    var halfC = (108 * 0.5) * Math.PI / 180;
+    var fReach = 258;
+    lctx.beginPath();
+    lctx.moveTo(w2lX(player.x), w2lY(player.y));
+    for(var ry=0; ry<=40; ry++){
+      var rAng = player.angle - halfC + (halfC*2)*(ry/40);
+      var hit = castRay(f, player.x, player.y, rAng, fReach);
+      lctx.lineTo(w2lX(hit.x), w2lY(hit.y));
+    }
+    lctx.closePath();
+    var lrg = lctx.createRadialGradient(w2lX(player.x), w2lY(player.y), 6, w2lX(player.x), w2lY(player.y), fReach*camZoom*0.5);
+    lrg.addColorStop(0, "rgba(0,0,0,1)");
+    lrg.addColorStop(0.85, "rgba(0,0,0,0.85)");
+    lrg.addColorStop(1, "rgba(0,0,0,0)");
+    lctx.fillStyle = lrg;
+    lctx.fill();
+  }
+
+  // Safe Infirmary Sanctuary bright glow
+  if(f === 1) punchGlow(6*TS, 4.2*TS, 210);
+  // Subtle emergency beacons near stairs & special objects
+  punchGlow(STAIR_L.tx*TS+16, STAIR_L.ty*TS+16, 72);
+  punchGlow(STAIR_R.tx*TS+16, STAIR_R.ty*TS+16, 72);
+  if(f === 0) punchGlow(2.5*TS, 2.5*TS, 64); // Breaker beacon
+  if(f === 4) punchGlow(3.5*TS, 3.5*TS, 74); // Radio beacon
+
+  ctx.drawImage(lightCanvas, 0, 0, VW, VH);
+
+  ctx.save(); ctx.translate(VW*0.5+sx, VH*0.5+sy); ctx.scale(camZoom,camZoom); ctx.translate(-camX,-camY);
+  killers.forEach(function(k){
+    if(k.dead || k.f!==player.f || k.stunT>0) return;
+    ctx.fillStyle=k.state==="CHASE"?"rgba(239,68,68,0.32)":"rgba(250,204,21,0.17)";
+    ctx.beginPath(); ctx.moveTo(k.x,k.y);
+    for(var i=0;i<=16;i++){ var pt=viewRay(k.f,k.x,k.y,(k.dir||0)-0.95+i*0.11875,viewRange()); ctx.lineTo(pt.x,pt.y); }
+    ctx.fill();
+  });
+  npcs.forEach(function(n){
+    if(n.f!==player.f || n.state==="HIDDEN") return;
+    if(n.name==="Nam Quang"){ L("#e5e7eb",2,[n.x+7,n.y+6,n.x+13,n.y-5]); ctx.strokeStyle="#22d3ee"; ctx.beginPath(); ctx.ellipse(n.x+15,n.y-10,4,6,0.5,0,7); ctx.stroke(); }
+    if(n.name==="Phan Anh"){ L("#d97706",2.5,[n.x-12,n.y+12,n.x+13,n.y-13]); L("#f8fafc",2.5,[n.x+11,n.y-11,n.x+14,n.y-14]); }
+  });
+  if(player.f===1){ ctx.drawImage(guardFrames[0],guard.x-guardFrames[0].width/2,guard.y-guardFrames[0].height*0.7); ctx.fillStyle="#fde68a"; ctx.font="bold 9px sans-serif"; ctx.textAlign="center"; ctx.fillText("Bảo vệ",guard.x,guard.y-24); }
+  ctx.restore();
+
+  // 9. Proximity red vignette (smooth opacity — zero dots!)
+  var maxThreat = 0;
+  for(var tk=0; tk<killers.length; tk++){
+    if(killers[tk].f === f){
+      maxThreat = Math.max(maxThreat, Math.max(0, 1 - Math.hypot(killers[tk].x-player.x, killers[tk].y-player.y)/230));
+    }
+  }
+  if(maxThreat > 0.08 && state === "PLAY"){
+    var vg = ctx.createRadialGradient(VW*0.5, VH*0.5, VW*0.22, VW*0.5, VH*0.5, VW*0.6);
+    vg.addColorStop(0, "rgba(185,28,28,0)");
+    vg.addColorStop(1, "rgba(185,28,28," + (maxThreat * 0.55).toFixed(2) + ")");
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+  }
+
+  // Hiding slats peek overlay
+  if(player.hidingLockerId !== null){
+    ctx.fillStyle = "rgba(0,0,0,0.68)";
+    ctx.fillRect(0, 0, VW, 86);
+    ctx.fillRect(0, 130, VW, 44);
+    ctx.fillRect(0, 210, VW, 150);
+  }
+
+  if(floorFade > 0){
+    ctx.fillStyle = "rgba(0,0,0," + Math.min(1, floorFade).toFixed(2) + ")";
+    ctx.fillRect(0, 0, VW, VH);
+  }
+}
+
+/* ---------- FULL-SCREEN KILLER JUMPSCARE ---------- */
+function renderJumpscare(){
+  var prog = 1 - Math.max(0, jumpscareTimer / 1.25);
+  var z = 1.0 + prog * 0.34; // Smooth steady zoom-in (no violent shake unless RUNG: NHẸ)
+  var sx = shakeMode ? (Math.random()-0.5)*5 : 0;
+  var sy = shakeMode ? (Math.random()-0.5)*4 : 0;
+
+  ctx.fillStyle = "#030306";
+  ctx.fillRect(0, 0, VW, VH);
+
+  ctx.save();
+  ctx.translate(VW*0.5 + sx, VH*0.5 + sy);
+  ctx.scale(z, z);
+
+  if(lastKillerType === "dog"){
+    // Giant grey-blue dog head on black background (matching source 1!)
+    // Shoulders
+    ctx.fillStyle = "#4b5568";
+    ctx.beginPath(); ctx.ellipse(0, 165, 190, 95, 0, Math.PI, Math.PI*2); ctx.fill();
+    // Neck
+    ctx.fillStyle = "#626d82"; ctx.fillRect(-52, 65, 104, 110);
+    // Floppy ears
+    ctx.fillStyle = "#3f4759";
+    ctx.beginPath(); ctx.ellipse(-108, -22, 46, 98, 0.25, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(108, -22, 46, 98, -0.25, 0, Math.PI*2); ctx.fill();
+    // Cranium
+    var hg = ctx.createRadialGradient(-8, -55, 14, 0, -25, 128);
+    hg.addColorStop(0, "#94a3b8"); hg.addColorStop(0.65, "#606a7d"); hg.addColorStop(1, "#2f3542");
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.ellipse(0, -40, 102, 110, 0, 0, Math.PI*2); ctx.fill();
+    // Elongated snout
+    var sg = ctx.createLinearGradient(-46, 0, 46, 0);
+    sg.addColorStop(0, "#4b5568"); sg.addColorStop(0.45, "#8b98ad"); sg.addColorStop(1, "#3f4759");
+    ctx.fillStyle = sg;
+    rRect(ctx, -46, -20, 92, 146, 40); ctx.fill();
+    // Sunken black eye sockets + staring white ring eyes
+    ctx.fillStyle = "#040407";
+    ctx.beginPath(); ctx.ellipse(-42, -55, 22, 26, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(42, -55, 22, 26, 0, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(-42, -55, 12, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(42, -55, 12, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = "#050508";
+    ctx.beginPath(); ctx.arc(-42, -55, 7, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(42, -55, 7, 0, Math.PI*2); ctx.fill();
+    // Heart-shaped black nose
+    ctx.fillStyle = "#060609";
+    ctx.beginPath();
+    ctx.moveTo(0, 108);
+    ctx.bezierCurveTo(-28, 86, -34, 62, -14, 62);
+    ctx.bezierCurveTo(-4, 62, 0, 72, 0, 72);
+    ctx.bezierCurveTo(0, 72, 4, 62, 14, 62);
+    ctx.bezierCurveTo(34, 62, 28, 86, 0, 108);
+    ctx.fill();
+    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2; ctx.stroke();
+  } else {
+    // Giant crimson red demon face with inverted cross & jagged red teeth (matching source 4!)
+    // Faint red scratched aura
+    ctx.fillStyle = "rgba(153,27,27,0.28)";
+    ctx.beginPath(); ctx.arc(0, 0, 185, 0, Math.PI*2); ctx.fill();
+    // Dark long hair shadow framing face
+    ctx.fillStyle = "#0b0202";
+    ctx.beginPath(); ctx.ellipse(0, 10, 138, 175, 0, 0, Math.PI*2); ctx.fill();
+    // Vivid crimson face shape
+    var dg = ctx.createRadialGradient(-6, -36, 20, 0, 0, 132);
+    dg.addColorStop(0, "#ff1a1a"); dg.addColorStop(0.75, "#dc0909"); dg.addColorStop(1, "#4a0000");
+    ctx.fillStyle = dg;
+    ctx.beginPath(); ctx.ellipse(0, -10, 96, 138, 0, 0, Math.PI*2); ctx.fill();
+    // Inverted black cross on forehead
+    ctx.fillStyle = "#070101";
+    ctx.fillRect(-5, -118, 10, 56);
+    ctx.fillRect(-24, -84, 48, 9);
+    // Deep black eye sockets + staring red pupils
+    ctx.beginPath(); ctx.ellipse(-40, -34, 24, 20, -0.15, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(40, -34, 24, 20, 0.15, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#ff2626";
+    ctx.beginPath(); ctx.arc(-40, -34, 7, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(40, -34, 7, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#090101";
+    ctx.fillRect(-42, -36, 4, 4); ctx.fillRect(38, -36, 4, 4);
+    // Gaping black mouth with jagged red teeth
+    ctx.fillStyle = "#060000";
+    ctx.beginPath(); ctx.ellipse(0, 62, 66, 46, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#ef1a1a";
+    var txArr = [-44,-28,-12,4,20,36];
+    for(var i=0; i<txArr.length; i++){
+      ctx.beginPath();
+      ctx.moveTo(txArr[i]-6, 30); ctx.lineTo(txArr[i]+2, 58 + (i%2)*8); ctx.lineTo(txArr[i]+8, 30);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(txArr[i]-4, 92); ctx.lineTo(txArr[i]+3, 70 - (i%2)*5); ctx.lineTo(txArr[i]+8, 92);
+      ctx.closePath(); ctx.fill();
+    }
+    // Small occult sigil bottom-left
+    ctx.strokeStyle = "#cc1111"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(-190, 95, 18, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-208, 112); ctx.lineTo(-190, 74); ctx.lineTo(-172, 112); ctx.closePath(); ctx.stroke();
+  }
+
+  ctx.restore();
+  // Caption band
+  ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(0, VH-42, VW, 42);
+  ctx.fillStyle = "#fca5a5"; ctx.font = "900 18px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(lastKillerName.toUpperCase() + " ĐÃ BẮT ĐƯỢC BẠN!", VW*0.5, VH-15);
+}
+
+/* ---------- MINIMAP ---------- */
+function renderMinimap(){
+  var f = player.f;
+  var sx = mmCanvas.width / MW, sy = mmCanvas.height / MH;
+  mmCtx.fillStyle = "#060912";
+  mmCtx.fillRect(0, 0, mmCanvas.width, mmCanvas.height);
+
+  var grid = floors[f];
+  for(var ty=0; ty<MH; ty++){
+    for(var tx=0; tx<MW; tx++){
+      var t = grid[ty*MW+tx];
+      if(t === T_WALL || t === T_RAIL) continue;
+      mmCtx.fillStyle = (t===T_MED) ? "#0e7490" : (t===T_STAIR ? "#f59e0b" : (t===T_ELEV ? "#eab308" : "#334155"));
+      mmCtx.fillRect(tx*sx, ty*sy, sx+0.3, sy+0.3);
+    }
+  }
+  // Nurse marker on F1
+  if(f === 1){
+    mmCtx.fillStyle = "#fde047";
+    mmCtx.fillRect(nurseNpc.x/TS*sx-2, nurseNpc.y/TS*sy-2, 4, 4);
+  }
+  // Running students (green chevrons!) & rescued safe dots
+  for(var i=0; i<npcs.length; i++){
+    var np = npcs[i];
+    if(np.f !== f) continue;
+    if(np.state === "RUN_INFIRMARY"){
+      var mx = np.x/TS*sx, my = np.y/TS*sy;
+      var ang = Math.atan2(4.2*TS - np.y, 6*TS - np.x);
+      mmCtx.save(); mmCtx.translate(mx, my); mmCtx.rotate(ang);
+      mmCtx.fillStyle = "#4ade80";
+      mmCtx.beginPath(); mmCtx.moveTo(4,0); mmCtx.lineTo(-2.5,-2.5); mmCtx.lineTo(-1,0); mmCtx.lineTo(-2.5,2.5); mmCtx.closePath(); mmCtx.fill();
+      mmCtx.restore();
+    } else if(np.state === "SAFE"){
+      mmCtx.fillStyle = "#86efac";
+      mmCtx.fillRect(np.x/TS*sx-1, np.y/TS*sy-1, 2, 2);
+    }
+  }
+  // Items
+  mmCtx.fillStyle = "#38bdf8";
+  for(var it=0; it<items.length; it++){
+    if(!items[it].taken && items[it].f === f){
+      mmCtx.fillRect(items[it].x/TS*sx-1.5, items[it].y/TS*sy-1.5, 3, 3);
+    }
+  }
+  // Killers (faint red pulse only when close or UV active)
+  for(var k=0; k<killers.length; k++){
+    if(killers[k].f === f){
+      var d = Math.hypot(killers[k].x - player.x, killers[k].y - player.y);
+      if(d < 210 || uvPulseTimer > 0){
+        mmCtx.fillStyle = "#ef4444";
+        mmCtx.fillRect(killers[k].x/TS*sx-2, killers[k].y/TS*sy-2, 4, 4);
+      }
+    }
+  }
+  // Player
+  mmCtx.fillStyle = "#ffffff";
+  mmCtx.beginPath();
+  mmCtx.arc(player.x/TS*sx, player.y/TS*sy, 2.8, 0, Math.PI*2);
+  mmCtx.fill();
+}
+
+/* ---------- MAIN LOOP (Fixed-step safe, try/catch wrapped) ---------- */
+var lastTs = performance.now(), mmAcc = 0, hudAcc = 0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  try{
+    var dt = Math.min(0.033, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    update(dt);
+    render();
+    mmAcc += dt;
+    if(mmAcc >= 0.1){ mmAcc = 0; renderMinimap(); }
+    hudAcc += dt;
+    if(hudAcc >= 0.12){ hudAcc = 0; updateHUD(false); }
+  }catch(err){
+    showErr(err && err.message ? err.message : err);
+  }
+}
+
+/* ---------- BOOTSTRAP ---------- */
+/* ===== CO-OP (PeerJS, chủ phòng điều khiển quái) ===== */
+var net={c:null,host:false,mate:null,seed:1,last:{},stun:null};
+function rng(a){ return function(){ a=(a+0x6D2B79F5)|0; var t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
+function send(m){ if(net.c&&net.c.open) net.c.send(m); }
+var INV=["hasAxe","hasUV","storeKey","gateKit","hasBow","arrows"];
+function shared(){
+  var o={rc:rescuedCount,pw:powerOn};
+  INV.forEach(function(k){ o["v"+k]=player[k]||0; });
+  for(var g in player.got) o["g"+g]=player.got[g];
+  doors.forEach(function(d,i){ o["d"+i]=[d.open,d.locked,d.barricaded,d.wedged,d.wedgeHp]; });
+  lockers.forEach(function(l,i){ o["l"+i]=[l.searched,l.occupantId,l.loot?l.loot.name:null]; });
+  items.forEach(function(t,i){ o["i"+i]=[t.taken,t.f,t.x,t.y]; });
+  return o;
+}
+function applyShared(k,v){
+  var t=k[0], r=k.slice(1), i=+r;
+  if(k==="rc") rescuedCount=v; else if(k==="pw") powerOn=v;
+  else if(t==="v") player[r]=v; else if(t==="g") player.got[r]=v;
+  else if(t==="d"){ var d=doors[i]; d.open=v[0]; d.locked=v[1]; d.barricaded=v[2]; d.wedged=v[3]; d.wedgeHp=v[4]; }
+  else if(t==="l"){ var l=lockers[i]; l.searched=v[0]; l.occupantId=v[1]; if(!v[2]) l.loot=null; }
+  else { var m=items[i]; m.taken=v[0]; m.f=v[1]; m.x=v[2]; m.y=v[3]; }
+}
+function tick(){
+  if(!net.c||!net.c.open) return;
+  var now=shared(), ch={};
+  for(var k in now){ var j=JSON.stringify(now[k]); if(j!==net.last[k]){ net.last[k]=j; ch[k]=now[k]; } }
+  send({t:"s",ch:ch,
+    p:{f:player.f,x:player.x,y:player.y,hidingLockerId:player.hidingLockerId,flashlightOn:player.flashlightOn,moving:player.moving,stance:player.stance,holdingBreath:player.holdingBreath},
+    n:npcs.filter(function(n){return n.state!=="HIDDEN"&&n.state!=="MATE";}).map(function(n){return [n.id,n.f,n.x,n.y,n.state];}),
+    k:net.host?killers.map(function(q){return [q.f,q.x,q.y,q.state,q.stunT,q.dir||0,!!q.dead,q.facing];}):null});
+}
+function receive(m){
+  if(m.t==="start"){ begin(m.seed); return; }
+  if(m.t==="stun"){ var q=killers[m.i]; q.stunT=25; return; }
+  if(m.t==="dead"){ var z=killers[m.i]; z.dead=true; z.f=-1; return; }
+  if(m.t==="end"){ net.quiet=true; triggerEnding(m.via); return; }
+  if(m.t!=="s") return;
+  for(var k in m.ch){ applyShared(k,m.ch[k]); net.last[k]=JSON.stringify(m.ch[k]); }
+  net.mate=m.p;
+  m.n.forEach(function(a){ var n=npcs.find(function(o){return o.id===a[0];}); if(!n) return;
+    if(n.state==="FOLLOW") return;
+    n.f=a[1]; n.x=a[2]; n.y=a[3]; n.state=(a[4]==="FOLLOW"||a[4]==="RUN_INFIRMARY")?"MATE":a[4]; });
+  if(m.k) m.k.forEach(function(a,i){ var q=killers[i]; q.f=a[0]; q.x=a[1]; q.y=a[2]; q.state=a[3]; q.stunT=a[4]; q.dir=a[5]; q.dead=a[6]; q.facing=a[7]; });
+  updateHUD(true);
+}
+function begin(seed){
+  var real=Math.random; Math.random=rng(seed); resetGame(); Math.random=real;
+  net.last={}; var o=shared(); for(var k in o) net.last[k]=JSON.stringify(o[k]);
+  if(!net.host){ player.x+=28; }
+  document.getElementById("start-overlay").classList.remove("show"); state="PLAY"; AudioEng.init&&AudioEng.init();
+  toast("Đã vào co-op!");
+}
+var uk1=updateKiller;
+updateKiller=function(q,dt){
+  var m=net.mate;
+  if(!net.c) return uk1(q,dt);
+  if(!net.host){ if(!q.dead && !(q.stunT>0) && q.f===player.f && player.hidingLockerId===null && invulnTimer<=0 && Math.hypot(player.x-q.x,player.y-q.y)<18 && inCone(q,player.x,player.y)) triggerCaught(q); return; }
+  var me=player, swap=false;
+  if(m && m.f===q.f){
+    var sees=function(e){ return e.f===q.f && e.hidingLockerId===null && inCone(q,e.x,e.y); };
+    swap= !sees(me) && (sees(m) || me.f!==q.f);
+  }
+  if(!swap) return uk1(q,dt);
+  var flip=npcs.filter(function(n){return n.state==="MATE"||n.state==="FOLLOW";}), was=flip.map(function(n){return n.state;});
+  flip.forEach(function(n){ n.state=n.state==="MATE"?"FOLLOW":"MATE"; });
+  var c=triggerCaught; triggerCaught=function(){};
+  player=m;
+  try{ uk1(q,dt); } finally{ player=me; triggerCaught=c; flip.forEach(function(n,i){ n.state=was[i]; }); }
+};
+var caught1=triggerCaught;
+triggerCaught=function(q){
+  if(!net.c) return caught1(q);
+  var close=function(e){ return e && e.f===q.f && Math.hypot(e.x-q.x,e.y-q.y)<120; };
+  var team=[player,net.mate].filter(close).length + npcs.filter(function(n){return (n.state==="FOLLOW"||n.state==="MATE")&&close(n);}).length;
+  var other=killers.find(function(o){return o!==q&&!o.dead;});
+  if(team>=5 && !(other&&other.f===q.f)){ q.stunT=25; send({t:"stun",i:killers.indexOf(q)}); if(net.host&&other){ other.hunt={f:q.f,x:q.x,y:q.y,t:45}; pickPatrolTarget(other); } toast("Hai đội đã đánh gục "+q.name+"!"); return; }
+  invulnTimer=0; caught1(q);
+};
+var shoot0=shoot;
+shoot=function(){ var b=killers.map(function(q){return q.dead;}); shoot0(); killers.forEach(function(q,i){ if(q.dead&&!b[i]) send({t:"dead",i:i}); }); };
+var end0=triggerEnding;
+triggerEnding=function(via){ if(!net.quiet) send({t:"end",via:via}); net.quiet=false; end0(via); };
+var render1=render;
+render=function(){
+  render1();
+  var m=net.mate; if(!m||m.f!==player.f||m.hidingLockerId!==null) return;
+  var x=VW*0.5+(m.x-camX)*camZoom, y=VH*0.5+(m.y-camY)*camZoom, im=playerFrames[0];
+  ctx.drawImage(im,x-im.width*camZoom/2,y-im.height*camZoom*0.7,im.width*camZoom,im.height*camZoom);
+  ctx.fillStyle="#4ade80"; ctx.font="bold 10px sans-serif"; ctx.textAlign="center"; ctx.fillText("Bạn đồng hành",x,y-28*camZoom);
+};
+function wire(c){
+  net.c=c;
+  c.on("open",function(){ if(net.host){ net.seed=(Math.random()*1e9)|0; send({t:"start",seed:net.seed}); begin(net.seed); } });
+  c.on("data",receive);
+  c.on("close",function(){ net.c=null; net.mate=null; toast("Bạn đồng hành đã thoát."); });
+}
+setInterval(tick,100);
+var box=document.createElement("div");
+box.innerHTML="<button type='button' class='btn-sec'>👥 Tạo phòng</button><button type='button' class='btn-sec'>🔑 Vào phòng</button><p id='room'></p>";
+document.querySelector("#start-overlay .panel").appendChild(box);
+var info=box.querySelector("#room"), bs=box.querySelectorAll("button");
+function peer(id){ if(!window.Peer){ info.textContent="Không tải được PeerJS, kiểm tra mạng."; return null; } var p=new Peer(id); p.on("error",function(e){ info.textContent="Lỗi kết nối: "+e.type; }); return p; }
+bs[0].addEventListener("click",function(){ var code=String(1000+Math.floor(Math.random()*9000)), p=peer("dgnd-"+code); if(!p) return; net.host=true; info.textContent="Mã phòng: "+code+" (chờ bạn vào…)"; p.on("connection",wire); });
+bs[1].addEventListener("click",function(){ var code=prompt("Nhập mã phòng 4 số"); if(!code) return; var p=peer(); if(!p) return; net.host=false; info.textContent="Đang kết nối…"; p.on("open",function(){ wire(p.connect("dgnd-"+code.trim(),{reliable:true})); }); });
+
+resetGame();
+render();
+renderMinimap();
+updateAudioBtn();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
